@@ -1,0 +1,54 @@
+// メールリマインドのサーバー（Cloudflare Worker）の設定の **見本**。
+//
+// ⚠️ このファイルはまだ使われていない（公開もしていない）。
+//    使う手順は docs/REMINDER_SETUP.md。そのとき wrangler.jsonc という名前で写して、
+//    「★」の 4 か所を、ご自身の値に書き換える。
+//
+// ⚠️ 秘密の値（Resend の API キーなど）は、このファイルに **書かない**。
+//    `npx wrangler secret put RESEND_API_KEY` で Worker の secret に入れる。
+//
+// アプリ（健康の記録）を配っている Worker とは **別の Worker**。
+// こちらが止まっても、アプリはいつもどおり使える。
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // ★1 名前（URL の一部になる。本名・mother・health などを入れない）
+  "name": "calm-bell-reminder",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+
+  // 15 分ごとに「だれに送るか」を確かめる（Cron は UTC で動くが、判定は JST で行う）
+  "triggers": { "crons": ["*/15 * * * *"] },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "reminder",
+      // ★2 `npx wrangler d1 create reminder` で表示された database_id
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // おすすめ: Cloudflare Email Service（送り先を Cloudflare に登録したアドレスだけに限れる）
+  "send_email": [
+    {
+      "name": "EMAIL",
+      // ★3 送り先にしてよいアドレス（Cloudflare の画面で確認済みのもの）
+      "allowed_destination_addresses": ["mother-example@example.com", "son-example@example.com"]
+    }
+  ],
+
+  "vars": {
+    // ★4 アプリの配信元・このサーバーの URL・送信元アドレス
+    "APP_ORIGIN": "https://your-app.your-subdomain.workers.dev",
+    "PUBLIC_ORIGIN": "https://calm-bell-reminder.your-subdomain.workers.dev",
+    "MAIL_FROM": "reminder@your-domain.example.com",
+    // 'cloudflare'（おすすめ）か 'resend'。未設定なら何も送らない
+    "EMAIL_PROVIDER": "cloudflare",
+    "MAX_EMAILS_PER_DAY": "40",
+    "MAX_INSTALLATIONS": "5"
+  },
+
+  // 記録の中身はそもそも届かないが、念のため中身をログに出さない
+  "observability": { "enabled": false }
+}

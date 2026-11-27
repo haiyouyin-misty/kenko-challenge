@@ -1,0 +1,32 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+# 審査用デモのビルド結果（npm run build:demo）
+dist-demo/
+dev-dist/
+coverage/
+
+# environment / secrets（絶対にコミットしない）
+.env
+.env.local
+.env.*.local
+.env.production
+*.pem
+*.key
+.dev.vars
+.dev.vars*
+reminder-worker/.wrangler/
+
+# editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# PWA generated artifacts
+public/sw.js
+public/workbox-*.js

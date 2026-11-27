@@ -1,0 +1,403 @@
+/**
+ * 永続化のインターフェース。
+ *
+ * UI はこのインターフェースだけに依存する。
+ * 保存先を差し替えても UI は変更しない。
+ *
+ * このアプリは Local Only。ここに外部サービスへ送信する API は置かない。
+ */
+
+import type { BusinessDate } from '@/domain/date'
+import { isValidBusinessDate } from '@/domain/date'
+import type {
+  ActivitySetting,
+  AppSettings,
+  BadgeId,
+  DayRecord,
+  DayRecordInput,
+  GoalEvent,
+  NotificationSettings,
+  PeriodRecord,
+  PointTransaction,
+  Reward,
+  UserBadge,
+  UserProfile,
+} from '@/domain/types'
+import type { WorkLog } from '@/domain/workTime'
+import type { ClimbChallenge } from '@/domain/climb'
+import type { AvatarId, ClimbAvatarSetting } from '@/domain/avatar'
+import type {
+  PersonDayRecord,
+  PersonDayValues,
+  PersonId,
+  PersonName,
+} from '@/domain/person'
+
+/** 記録を保存した結果。UI のお祝い表示に使う。 */
+export interface SaveDayRecordResult {
+  record: DayRecord
+  /** その日に付いたポイント */
+  todayPoints: number
+  /** 累計ポイント */
+  totalPoints: number
+  /** 今回の保存で新しく付与されたポイント（お祝い表示の対象） */
+  earnedTransactions: PointTransaction[]
+  /** 今回新しく獲得したバッジ */
+  newBadges: BadgeId[]
+}
+
+/** 初回セットアップで作るもの一式 */
+export interface InitialSetup {
+  displayName: string
+  /** メイン目標日（任意） */
+  goal?: { title: string; date: BusinessDate; type: GoalEvent['type'] } | null
+  /** 生理記録機能を使うか */
+  periodTrackingEnabled: boolean
+  /** 初期のご褒美を作るか */
+  createDefaultRewards: boolean
+}
+
+export interface DateRange {
+  from?: BusinessDate
+  to?: BusinessDate
+}
+
+/**
+ * バックアップの中身。
+ *
+ * v1 は家族共有を含んでいた。v2 でそれらの項目は無くなり、
+ * v3 で「本人が決める運動」（activitySettings）が加わった。
+ * 取り込み時は v1・v2 のファイルも読めるようにしておく（余分な項目は無視し、
+ * 足りない項目は安全な初期値で補う）。
+ */
+export interface BackupData {
+  version: number
+  exportedAt: string
+  profile: UserProfile | null
+  dayRecords: DayRecord[]
+  pointTransactions: PointTransaction[]
+  periodRecords: PeriodRecord[]
+  goalEvents: GoalEvent[]
+  rewards: Reward[]
+  userBadges: UserBadge[]
+  notificationSettings: NotificationSettings | null
+  appSettings: AppSettings | null
+  /** v3 で追加。古い控えには入っていないため、無ければ既定の 3 種目を作る。 */
+  activitySettings?: ActivitySetting[]
+  /**
+   * v4 で追加。作業時間。
+   * 古い控えには入っていないので、無ければ **空** として扱う。
+   * 既存の記録を作業時間つきに作り変えるようなことはしない。
+   */
+  workLogs?: WorkLog[]
+  /**
+   * v5 で追加。登山チャレンジ（いつ始めたか）。
+   * 古い控えには入っていないので、無ければ **未開始** として扱う。
+   */
+  climbChallenge?: ClimbChallenge | null
+  /**
+   * v6 で追加。いっしょに登るアバター。
+   * 古い控えには入っていないので、無ければ **既定のアバター** で表示するだけ。
+   * 知らない値が入っていても、控え全体は断らない（取り込みで無視する）。
+   */
+  climbAvatar?: ClimbAvatarSetting | null
+  /**
+   * v7 で追加。カレンダーに出す 2 人の名前。
+   * 古い控えには入っていないので、無ければ **既定の名前**（母 / 息子）として扱う。
+   */
+  personNames?: PersonName[]
+  /**
+   * v7 で追加。2 人目の日々の記録。
+   * 古い控えには入っていないので、無ければ **空**（まだ記録なし）として扱う。
+   * 1 人目の記録（`dayRecords`）とは別物で、混ぜない。
+   */
+  personRecords?: PersonDayRecord[]
+}
+
+/* ==========================================================================
+   バックアップの検証
+   ========================================================================== */
+
+/** いまのアプリが読み込めるバックアップの版 */
+export const SUPPORTED_BACKUP_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7]
+
+/** 新しく書き出すときの版（v7 で 2 人目のカレンダーを足した） */
+export const CURRENT_BACKUP_VERSION = 7
+
+export type BackupValidation =
+  | { ok: true; data: BackupData }
+  | { ok: false; message: string }
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** 配列であること。未設定（undefined / null）は空配列として許す。 */
+function asArray(value: unknown): unknown[] | null {
+  if (value === undefined || value === null) return []
+  return Array.isArray(value) ? value : null
+}
+
+/**
+ * 読み込もうとしているファイルが、このアプリのバックアップとして妥当か調べる。
+ *
+ * ── なぜ必要か ──────────────────────────────────
+ * 記録を別の端末や別の URL へ移すとき、利用者は
+ * 「どのファイルだったか」を取り違えることがある。
+ * 壊れたファイルをそのまま取り込むと、記録が失われかねない。
+ * **取り込む前に断る**のがいちばん安全。
+ * ────────────────────────────────────────────────
+ *
+ * 返すメッセージは、技術的な文字列を出さず、次に何をすればよいか分かる言い方にする。
+ */
+export function validateBackup(input: unknown): BackupValidation {
+  if (!isObject(input)) {
+    return { ok: false, message: 'このファイルは、記録の控えではないようです' }
+  }
+
+  /* ---- 版の確認 ---- */
+  const version = input.version
+  if (typeof version !== 'number' || !Number.isFinite(version)) {
+    return { ok: false, message: 'このファイルは、記録の控えではないようです' }
+  }
+  if (version > CURRENT_BACKUP_VERSION) {
+    return {
+      ok: false,
+      message:
+        '新しいバージョンのアプリで書き出された控えです。アプリを新しくしてからお試しください。',
+    }
+  }
+  if (!SUPPORTED_BACKUP_VERSIONS.includes(version)) {
+    return { ok: false, message: 'この控えは、いまのアプリでは読み込めません' }
+  }
+
+  /* ---- 記録の形の確認 ---- */
+  const dayRecords = asArray(input.dayRecords)
+  if (dayRecords === null) {
+    return { ok: false, message: 'このファイルは、記録の控えではないようです' }
+  }
+
+  for (const record of dayRecords) {
+    if (!isObject(record)) {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+    if (typeof record.id !== 'string' || typeof record.userId !== 'string') {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+    if (typeof record.date !== 'string' || !isValidBusinessDate(record.date)) {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+  }
+
+  /* ---- 利用者の確認（無くてもよいが、あれば形を見る） ---- */
+  const profile = input.profile
+  if (profile !== null && profile !== undefined) {
+    if (
+      !isObject(profile) ||
+      typeof profile.id !== 'string' ||
+      typeof profile.displayName !== 'string'
+    ) {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+  }
+
+  /* ---- 残りの一覧が配列であること ---- */
+  const listFields = [
+    'pointTransactions',
+    'periodRecords',
+    'goalEvents',
+    'rewards',
+    'userBadges',
+    // v3 で追加。古い控えには入っていないので、無くても通す（asArray が [] を返す）。
+    'activitySettings',
+    // v4 で追加。同じく、無くても通す（作業時間が無いだけ）。
+    'workLogs',
+  ] as const
+  for (const field of listFields) {
+    if (asArray(input[field]) === null) {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+  }
+
+  /* ---- 運動の設定の形（あれば見る） ---- */
+  for (const activity of asArray(input.activitySettings) ?? []) {
+    if (!isObject(activity)) {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+    if (typeof activity.id !== 'string' || activity.id.length === 0) {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+    if (typeof activity.name !== 'string') {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+  }
+
+  /* ---- ごほうびとバッジの形 ----
+     ここを見ていなかったため、id の欠けた控えが検査を通り、
+     **書き込みの途中で失敗**していた（DataError）。
+     取り込みは store ごとに書くので、途中で落ちると
+     「記録は入ったがご褒美は入っていない」という半端な状態になり、
+     母にはどこまで戻ったのか分からない。
+
+     記録や運動の設定と同じように、**書き始める前に断る**。 */
+  for (const reward of asArray(input.rewards) ?? []) {
+    if (!isObject(reward)) {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+    if (typeof reward.id !== 'string' || reward.id.length === 0) {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+  }
+
+  for (const badge of asArray(input.userBadges) ?? []) {
+    if (!isObject(badge)) {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+    if (typeof badge.id !== 'string' || badge.id.length === 0) {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+    if (typeof badge.badgeId !== 'string') {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+  }
+
+  /* ---- 作業時間の形（あれば見る）----
+     鍵になる id と、日付だけを見る。
+     分数は壊れていても読み出しのときに整えるので、ここでは断らない
+     （作業時間 1 つのせいで引っ越しごと止めない）。 */
+  for (const log of asArray(input.workLogs) ?? []) {
+    if (!isObject(log)) {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+    if (typeof log.id !== 'string' || log.id.length === 0) {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+    if (typeof log.date !== 'string' || !isValidBusinessDate(log.date)) {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+  }
+
+  return { ok: true, data: input as unknown as BackupData }
+}
+
+export interface HealthRepository {
+  /* ---- 利用者 ---- */
+  getProfile(userId: string): Promise<UserProfile | null>
+  getAnyProfile(): Promise<UserProfile | null>
+  saveProfile(profile: UserProfile): Promise<UserProfile>
+  setupNewUser(setup: InitialSetup): Promise<UserProfile>
+
+  /* ---- 日々の記録 ---- */
+  getDayRecord(userId: string, date: BusinessDate): Promise<DayRecord | null>
+  listDayRecords(userId: string, range?: DateRange): Promise<DayRecord[]>
+  saveDayRecord(userId: string, input: DayRecordInput): Promise<SaveDayRecordResult>
+  deleteDayRecord(userId: string, date: BusinessDate): Promise<void>
+
+  /* ---- 本人が決める運動 ---- */
+  /** 消したものも含めた全件（ポイント計算に使う） */
+  listActivities(userId: string): Promise<ActivitySetting[]>
+  /** 新しい運動を足す。名前と目標時間だけで作れる。 */
+  addActivity(
+    userId: string,
+    input: { name: string; targetMinutes: number; emoji?: string },
+  ): Promise<ActivitySetting>
+  /** 名前・目標時間の変更。過去の記録と、その日の判定は変えない。 */
+  updateActivity(
+    activityId: string,
+    patch: { name?: string; targetMinutes?: number; emoji?: string },
+  ): Promise<ActivitySetting>
+  /** 「消す」。実際には archived にするだけで、記録もポイントも残る。 */
+  archiveActivity(activityId: string): Promise<void>
+  /** 消したものを元に戻す */
+  restoreActivity(activityId: string): Promise<void>
+
+  /* ---- ポイント ---- */
+  listPointTransactions(userId: string, range?: DateRange): Promise<PointTransaction[]>
+  getTotalPoints(userId: string): Promise<number>
+  /** 記録は変えずにポイントだけ整合させる（週明けの週間ボーナス確定などに使う） */
+  refreshPoints(userId: string): Promise<{ totalPoints: number; newBadges: BadgeId[] }>
+
+  /* ---- 目標日 ---- */
+  listGoalEvents(userId: string): Promise<GoalEvent[]>
+  saveGoalEvent(goal: GoalEvent): Promise<GoalEvent>
+  deleteGoalEvent(id: string): Promise<void>
+
+  /* ---- ご褒美 ---- */
+  listRewards(userId: string): Promise<Reward[]>
+  saveReward(reward: Reward): Promise<Reward>
+  deleteReward(id: string): Promise<void>
+
+  /* ---- 作業時間（v4 で追加）----
+     健康の記録とは別に持つ。ポイント・バッジ・ごほうびには一切つながらない。
+     `saveWorkMinutes` は同じ日に何度呼んでも 1 件のまま（上書き）。
+     0 分を渡したときは「記録なし」として消す。 */
+  listWorkLogs(userId: string, range?: DateRange): Promise<WorkLog[]>
+  getWorkLog(userId: string, date: BusinessDate): Promise<WorkLog | null>
+  saveWorkMinutes(
+    userId: string,
+    date: BusinessDate,
+    minutes: number,
+  ): Promise<WorkLog | null>
+  deleteWorkLog(userId: string, date: BusinessDate): Promise<void>
+
+  /* ---- 登山チャレンジ（v5 で追加）----
+     既存のポイントは読むだけ。書き換えない。
+     保存するのは「いつ始めたか」だけ。 */
+  getClimbChallenge(userId: string): Promise<ClimbChallenge | null>
+  /** チャレンジを始める。すでに始めていれば、そのまま返す（やり直さない）。 */
+  startClimbChallenge(userId: string, startedDate: BusinessDate): Promise<ClimbChallenge>
+
+  /* ---- 登山のアバター（v6 で追加）----
+     保存するのは「どのアバターを選んだか」だけ。
+     登山の開始日・ポイント・バッジ・ごほうびには触れない。 */
+  /** 選んだアバター。選んでいなければ（知らない値でも）null */
+  getClimbAvatar(userId: string): Promise<ClimbAvatarSetting | null>
+  saveClimbAvatar(userId: string, avatarId: AvatarId): Promise<ClimbAvatarSetting>
+
+  /* ---- 2 人分のカレンダー（v7 で追加）----
+     ⚠️ ここは **`personNames` / `personRecords` store しか読み書きしない**。
+     1 人目の記録（`dayRecords`）・ポイント・バッジ・ごほうび・登山には触れない。
+
+     - 名前は記録と別に持つ。名前を変えても記録の持ち主は変わらない
+     - 2 人目の記録は `personRecords` にだけ入る。
+       1 人目の記録をこちらへ写すことはしない
+     - 知らない持ち主（`personId`）は **保存しない**。
+       既定の持ち主へ勝手に保存すると、記録が混ざる事故になる */
+  /** 2 人の名前。保存していない人は既定の名前として返す */
+  listPersonNames(): Promise<PersonName[]>
+  savePersonName(personId: PersonId, displayName: string): Promise<PersonName>
+  /** 2 人目の記録（新しい日が後ろ） */
+  listPersonRecords(personId: PersonId): Promise<PersonDayRecord[]>
+  getPersonRecord(personId: PersonId, date: BusinessDate): Promise<PersonDayRecord | null>
+  /**
+   * その日の記録を書き換える。**渡した欄だけ**を上書きし、渡さなかった欄は残す
+   * （腕立てだけ直しても、腹筋・握力・作業時間は消えない）。
+   * 4 項目とも 0 になったときは「記録なし」として消す。
+   */
+  savePersonRecord(
+    personId: PersonId,
+    date: BusinessDate,
+    patch: Partial<PersonDayValues>,
+  ): Promise<PersonDayRecord | null>
+  deletePersonRecord(personId: PersonId, date: BusinessDate): Promise<void>
+
+  /* ---- 生理記録 ---- */
+  listPeriodRecords(userId: string): Promise<PeriodRecord[]>
+  savePeriodRecord(record: PeriodRecord): Promise<PeriodRecord>
+  deletePeriodRecord(id: string): Promise<void>
+
+  /* ---- バッジ ---- */
+  listUserBadges(userId: string): Promise<UserBadge[]>
+
+  /* ---- 各種設定 ---- */
+  getAppSettings(userId: string): Promise<AppSettings | null>
+  saveAppSettings(settings: AppSettings): Promise<AppSettings>
+  getNotificationSettings(userId: string): Promise<NotificationSettings | null>
+  saveNotificationSettings(settings: NotificationSettings): Promise<NotificationSettings>
+
+  /* ---- バックアップ ---- */
+  exportAll(userId: string): Promise<BackupData>
+  importAll(data: BackupData): Promise<void>
+  /** 全データ削除。呼び出し側で必ず確認ダイアログを出すこと。 */
+  clearAll(): Promise<void>
+}

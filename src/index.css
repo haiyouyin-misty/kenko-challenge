@@ -1,0 +1,559 @@
+@import 'tailwindcss';
+
+/* ==========================================================================
+   デザイントークン
+   雰囲気: 健康的 / 温かい / やさしい / 少しかわいい / 清潔 / 前向き
+   避ける: ダイエット広告風 / 派手な赤 / 管理画面風
+   ========================================================================== */
+@theme {
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Hiragino Kaku Gothic ProN',
+    'Noto Sans JP', 'Yu Gothic UI', Meiryo, sans-serif;
+
+  /* 母親側ブランド：やさしいセージグリーン */
+  --color-brand-50: #f1f9f5;
+  --color-brand-100: #ddf1e6;
+  --color-brand-200: #bde3ce;
+  --color-brand-300: #8ecfae;
+  --color-brand-400: #5cb489;
+  --color-brand-500: #4a9d7a;
+  --color-brand-600: #367f61;
+  --color-brand-700: #2b654e;
+  --color-brand-800: #245140;
+  --color-brand-900: #1e4335;
+
+  /* アクセント：温かいピーチ（ご褒美・お祝い） */
+  --color-accent-50: #fff6f1;
+  --color-accent-100: #ffe9dd;
+  --color-accent-200: #ffd2ba;
+  --color-accent-300: #ffb28c;
+  --color-accent-400: #fb8f5e;
+  --color-accent-500: #ef7340;
+  --color-accent-600: #d15626;
+  --color-accent-700: #ad441e;
+
+  /* 甘いもの：やわらかいアンバー（警告色にしない） */
+  --color-sweet-50: #fff9ed;
+  --color-sweet-100: #fff0d2;
+  --color-sweet-200: #ffdf9f;
+  --color-sweet-300: #fcc865;
+  --color-sweet-400: #f5b13a;
+  --color-sweet-500: #e29618;
+  --color-sweet-600: #bd7712;
+  --color-sweet-700: #965b12;
+
+  /* 息子（応援者）側の配色は、家族共有の廃止（2026-08-05）にともない削除した。 */
+
+  /* コンディション調整日：ミントグリーン */
+  --color-calm-100: #e6f4f1;
+  --color-calm-300: #9ed4c8;
+  --color-calm-500: #56ab9b;
+  --color-calm-700: #316b60;
+
+  /* 生理記録：おだやかなラベンダー */
+  --color-cycle-100: #f1ecf9;
+  --color-cycle-300: #c4b1e4;
+  --color-cycle-500: #8f74c4;
+  --color-cycle-700: #5f4a8a;
+
+  /* バッジの段階（銅・銀・金）
+     ── 決めごと ────────────────────────────────
+     背景は明るく、文字は濃く。**どの組み合わせでも 4.5:1 以上**にする。
+     ギラギラさせない。健康アプリの落ち着きを保つ。
+     色だけに頼らず、必ずメダル（🥉🥈🥇）と文字（銅/銀/金・BRONZE等）も併用する。
+     ──────────────────────────────────────────── */
+  --color-bronze-50: #faf1e8;
+  --color-bronze-200: #e3c3a4;
+  --color-bronze-500: #a9714b;
+  --color-bronze-700: #6f4526;
+
+  --color-silver-50: #f3f5f7;
+  --color-silver-200: #d4dae0;
+  --color-silver-500: #8b96a3;
+  --color-silver-700: #4a5560;
+
+  --color-gold-50: #fdf7e3;
+  --color-gold-200: #f0dc9c;
+  --color-gold-500: #c9a227;
+  --color-gold-700: #6f5300;
+
+  /* 文字・背景（温かみのあるニュートラル） */
+  --color-ink-900: #322f2b;
+  --color-ink-700: #4f4a44;
+  --color-ink-500: #6f6960;
+  --color-ink-400: #8b857b;
+  --color-ink-300: #b8b2a8;
+  --color-ink-200: #ddd8d0;
+  --color-ink-100: #eeeae3;
+  --color-cream: #fdfbf7;
+
+  /* 角丸：やわらかい印象 */
+  --radius-card: 1.25rem;
+  --radius-pill: 999px;
+}
+
+/* ==========================================================================
+   ベーススタイル
+   ========================================================================== */
+@layer base {
+  html {
+    /* Android Chrome で横向き時に文字が勝手に拡大されるのを防ぐ */
+    -webkit-text-size-adjust: 100%;
+    /* 本文は最低 16px。50代の利用者が読みやすい大きさを基準にする */
+    font-size: 16px;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-cream text-ink-900 font-sans antialiased;
+    /* iOS/Android のタップ時の青いハイライトを消す（代わりに :active で表現） */
+    -webkit-tap-highlight-color: transparent;
+
+    /* ⚠️ ここに `overscroll-behavior` を書かないこと。
+       以前 `overscroll-behavior-y: none` を書いていたところ、
+       body に overflow が付いて「スクロールできないスクロールの箱」に
+       なっていたため、**マウスホイールが body で受け止められて
+       ページへ渡らなくなり、Windows で縦スクロール不能**になった。
+       詳しい経緯は下の「横スクロールを絶対に発生させない」の注意書きを参照。 */
+  }
+
+  /* iPhone Safari は入力欄の文字が 16px 未満だと、
+     フォーカス時に画面を勝手に拡大してしまう。必ず 16px 以上にする。 */
+  input,
+  textarea,
+  select,
+  button {
+    font-size: max(1rem, inherit);
+  }
+
+  /* 横スクロールを絶対に発生させない（仕様の必須要件）
+     ────────────────────────────────────────────────
+     ⚠️ ここは触らないこと。触るなら必ず実機で縦スクロールを確認すること。
+
+     2026-08-18（第1回）: Android のスクロールが重い対策として、ここを
+       `html { overflow-x: clip }` に変え、body からは overflow を外した。
+       「clip はスクロールする箱を作らないので速い経路に戻る」という理屈だった。
+
+     2026-08-18（第2回・本番で判明）: **これは誤りだった。**
+       公開して実機で確認したところ、次の結果になった。
+
+         iPhone Safari      … 縦スクロールできる
+         母親の Android      … **縦スクロールできない**
+         Windows のブラウザ  … **縦スクロールできない**
+
+       「重い」どころか **操作不能** になっていた。
+
+     なぜ元に戻したか:
+       - 根っこ（html）の overflow は表示領域へ引き継がれる。
+         そこへ `clip` を渡すのは、対応状況がブラウザとバージョンで割れる
+         きわどい指定であり、外して良い理由が無い。
+       - `overflow-x: hidden` は長く本番で動いていた **既知の安全な形**。
+         3 機種すべてで縦スクロールできていた。
+       - 速さのための推測より、**確実に操作できること**を優先する。
+
+     2026-08-18（第3回・Windows の実操作で判明）: **真の原因はこれだった。**
+
+       `body` に `overflow-x: hidden` を付けると、もう一方の軸が `visible` で
+       いられなくなり、`overflow-y` が `auto` 相当になる。
+       つまり **body が「スクロールの箱」になる**。
+       ところが body の高さは中身と同じなので、**箱の中に動かせる余地はゼロ**。
+
+       さらに body には `overscroll-behavior-y: none` が付いていた。
+       これは **「スクロールを親へ渡さない」** という指定である。
+
+       この 2 つが重なると、マウスホイールは
+         body（動けないスクロールの箱）で受け止められる
+           → 親（ページ本体）へ渡すことも禁止されている
+           → **何も起きない**
+       という状態になる。
+
+       `window.scrollTo()` が効くのに、マウスホイールだけ効かなかったのは
+       このため（プログラムからの指定は、この受け渡しの仕組みを通らない）。
+
+     直し方（いちばん素直な形に戻す）:
+       - **横あふれ止めは `html` だけに置く**（body には overflow を書かない）
+       - **`overscroll-behavior` は書かない**（スクロールの受け渡しを妨げない）
+       - これで body は普通の要素に戻り、ページ本体がそのままスクロールする
+
+     ⚠️ `body` に overflow / overscroll-behavior を足さないこと。
+        足すときは必ず **実機でマウスホイールを回して** 確認すること。
+        （computed style や scrollTop の書き換えでは確認にならない）
+
+     ここを変えたくなったら、先に docs/ANDROID_PERF_INVESTIGATION.md を読むこと。
+     ──────────────────────────────────────────────── */
+  html {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  body {
+    max-width: 100%;
+    /* overflow は書かない。書くと body がスクロールの箱になってしまう。 */
+  }
+
+  /* フォーカスリングは常にはっきり見えるようにする（アクセシビリティ） */
+  :focus-visible {
+    @apply outline-brand-600 outline-2 outline-offset-2;
+  }
+
+  /* ⚠️ `<main>` だけは輪郭を出さない。
+     画面を切り替えたとき、読み上げソフトに「変わった」ことを伝えるため、
+     `<main>`（`tabIndex={-1}`）へ焦点を移している
+     （src/app/App.tsx の `FocusOnNavigate`）。
+     そのまま上の指定が効くと、**本文ぜんたいが枠で囲まれる**。
+
+     `<main>` は Tab の順番に入らない（押せるところではない）ので、
+     輪郭を出さなくてよい。押せるところの輪郭はこれまでどおり出る。
+     実際、この直後に Tab を押せば最初のリンクに輪郭が出ることを実測してある。 */
+  main:focus-visible {
+    outline: none;
+  }
+
+  /* 数値入力のスピナーを消す（スマホでは不要でタップ領域を圧迫する） */
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  /* 動きを減らす設定を尊重する */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      /* ⚠️ delay も 0 に戻すこと。
+         duration だけ潰すと、`animation-delay` と `fill-mode: both` を
+         併用している箇所（バッジの絵文字など）で、遅延のあいだ
+         `opacity: 0` のまま固定され、動きを減らしたい人にこそ
+         「消えてからパッと出る」が残ってしまう。 */
+      animation-delay: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* ==========================================================================
+   共通コンポーネント
+   ========================================================================== */
+/* 主要タップ領域は 48px 以上（仕様要件）。
+   Tailwind v4 では @layer components 内のクラスを @apply で参照できないため、
+   他のクラスから合成したいものは @utility で定義する。 */
+@utility tap-target {
+  min-height: 3rem;
+  min-width: 3rem;
+}
+
+/* 画面の高さを使う箇所。
+   iPhone Safari は `vh` にアドレスバーの高さを含めるため、内容が下に隠れることがある。
+   `dvh`（表示中の実寸）を優先し、対応していない古いブラウザには `vh` を残す。 */
+@utility screen-hero {
+  min-height: 80vh;
+  min-height: 80dvh;
+}
+
+@utility screen-status {
+  min-height: 60vh;
+  min-height: 60dvh;
+}
+
+@layer components {
+  /* カードは 1 画面に十数枚並ぶ。
+     もとは `shadow-sm` と `ring-1` の **2 つの box-shadow** を重ねていた。
+     角丸のある箱に影を 2 枚描くのはラスタライズの費用が高く、
+     中価格帯の Android では不利になりやすい。
+
+     枠線（border）は影より安く描ける。見た目はほぼ変わらないので、
+     影は 1 枚だけ残して、外周の線は border に置き換える。
+     詳細は docs/ANDROID_PERF_INVESTIGATION.md */
+  .card {
+    @apply bg-white rounded-[var(--radius-card)] border border-ink-100 p-4 shadow-sm;
+  }
+
+  /* ボタンは `class="btn btn-primary"` のように基底 + 配色を並べて使う */
+  .btn {
+    @apply tap-target inline-flex items-center justify-center gap-2 rounded-[var(--radius-pill)]
+      px-5 text-base font-bold transition-transform duration-100 active:scale-[0.97]
+      disabled:opacity-50 disabled:active:scale-100;
+  }
+
+  /* 白い文字とのコントラストを 4.5:1 以上にするため brand-600 を土台にする。
+     brand-500 では 3.3 程度で、16px の文字だと基準に届かない。 */
+  .btn-primary {
+    @apply bg-brand-600 text-white shadow-sm hover:bg-brand-700;
+  }
+
+  .btn-secondary {
+    @apply bg-white text-brand-700 ring-2 ring-brand-200 hover:bg-brand-50;
+  }
+
+  .btn-quiet {
+    @apply bg-ink-100 text-ink-700 hover:bg-ink-200;
+  }
+
+  /* 本文の入れもの。
+     ── 2026-08-18: パソコンを主に使うようになったため desktop 優先へ ──
+     スマートフォンでは 1 列のまま。画面が広いときだけ横幅を広げる。
+     広げすぎると 1 行が長くなって読みにくいので、
+     ふつうの画面は 2xl（672px）まで、ホームだけ広い方を使う。
+
+     ⚠️ ここに overflow / overscroll-behavior を足さないこと。
+        足すとスクロールの受け渡しが壊れる（Windows で操作不能になった経緯あり）。 */
+  .page {
+    @apply mx-auto w-full px-4 md:px-6;
+    /* 画面下ナビの高さ + Android のジェスチャーバー分を確保する */
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+
+  /* パソコンではナビが上に移るので、下の余白は普通に戻す */
+  @media (min-width: 768px) {
+    .page {
+      padding-bottom: 3rem;
+    }
+  }
+
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* ==========================================================================
+   バッジ獲得の演出
+   ==========================================================================
+   ── 決めごと ────────────────────────────────────
+   - 150〜400ms の短いものだけ。長く動かさない。
+   - `transform` と `opacity` だけを使う（描画を重くしない）。
+   - particle / canvas / 点滅は使わない。
+   - `prefers-reduced-motion` は上の共通指定で 0.01ms に潰れる。
+   - **スクロールの仕組みには一切触れない**（body の overflow を変えない）。
+   ──────────────────────────────────────────────── */
+@keyframes badge-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes badge-card-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* バッジそのものが、ほんの少しだけ浮き上がる */
+@keyframes badge-emblem-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@utility badge-backdrop-anim {
+  animation: badge-backdrop-in 180ms ease-out;
+}
+
+@utility badge-card-anim {
+  animation: badge-card-in 260ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@utility badge-emblem-anim {
+  animation: badge-emblem-in 320ms cubic-bezier(0.2, 0.8, 0.3, 1) 80ms both;
+}
+
+/* ==========================================================================
+   登山チャレンジ
+
+   いまいる場所の印は、位置が変わったときに **すべって動く**。
+   ぱっと飛ぶより、少し登った感じが出る。
+
+   ⚠️ 動かすのは `transform` と、道に沿って進む距離だけ。
+   毎フレーム位置を計算するような処理は書かない（重くなるため）。
+   動きを減らす設定のときは、下の `prefers-reduced-motion` で止まる。
+
+   `offset-distance` は「道の何％まで来たか」。
+   これを変えると、印が **道の上を通って** 動く。
+   使えないブラウザでは `transform` のほうで動く。
+   ========================================================================== */
+
+.climb-marker {
+  transition: transform 700ms cubic-bezier(0.25, 0.8, 0.3, 1), offset-distance 700ms cubic-bezier(0.25, 0.8, 0.3, 1);
+}
+
+/* 登った道の線。
+
+   ⚠️ **ここに transition を書かないこと。**
+
+   `transition: stroke-dashoffset` を宣言すると、この環境では
+   **値そのものが更新されなくなる**（実ブラウザで確認）。
+   すべって伸びないどころか、進んでも道が描き変わらない。
+
+     transition あり … 塗る長さを 71.8 → 20 にしても、道は伸びない
+     transition なし … すぐに反映される
+
+   進み具合が変わったときに道が古いままになるのは、
+   絵が数字と食い違うのと同じで、いちばん避けたいこと。
+   **動きより正しさを取る。**
+
+   現在地の印（`.climb-marker`）は `offset-distance` で動くので、
+   そちらはこれまでどおりすべって進む。 */
+.climb-route {
+  /* 意図して空にしている（上の理由） */
+  stroke-linecap: round;
+}
+
+@keyframes climb-gain-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@utility climb-gain-anim {
+  animation: climb-gain-in 320ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+/* 登頂・解放のお知らせ。
+   一度きりの出来事なので、ふだんの表示より少しだけ大きく動かす。
+
+   ⚠️ 動かすのは transform と opacity だけ。
+   影・ぼかし・合成は使わない（スクロールが重くなる）。
+   動きを減らす設定のときは、上の全体指定で止まる。 */
+@keyframes climb-summit-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@utility climb-summit-anim {
+  animation: climb-summit-in 420ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+/* ── アバター（2026-09-14）──────────────────────
+   道の上を歩くアバター。`.climb-marker` と同じく道に沿って動くが、
+   1 日ぶんの登りを「歩いた」と感じられるよう、少しゆっくり進ませる。
+
+   手足は 2 通りの形を用意してあり、**歩いているあいだだけ**交互に見せる。
+   止まっているときは何も動かさない（CPU を使わない）。
+   動かすのは opacity と transform だけ。重い指定は使わない。
+   動きを減らす設定では、上の全体指定で止まる。 */
+.climb-avatar {
+  transition-duration: 1200ms;
+}
+
+.avatar-pose-b {
+  opacity: 0;
+}
+
+@keyframes avatar-step-a {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes avatar-step-b {
+  0%,
+  49% {
+    opacity: 0;
+  }
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes avatar-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-2.5px);
+  }
+}
+
+.avatar-walking .avatar-pose-a {
+  animation: avatar-step-a 460ms linear infinite;
+}
+
+.avatar-walking .avatar-pose-b {
+  animation: avatar-step-b 460ms linear infinite;
+}
+
+.avatar-walking .avatar-bob {
+  animation: avatar-bob 230ms ease-in-out infinite alternate;
+}
+
+/* 山頂に着いた日の、光の広がり（一度きり） */
+@keyframes climb-burst {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+@utility climb-burst-anim {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: climb-burst 1100ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+/* 山頂の旗が立つ動き。旗そのものが「立った」と分かるようにする。
+   回転の中心を柱の根元にして、旗が起き上がるように見せる。 */
+@keyframes climb-flag-raise {
+  from {
+    opacity: 0;
+    transform: rotate(-24deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg);
+  }
+}
+
+@utility climb-flag-anim {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  animation: climb-flag-raise 500ms cubic-bezier(0.2, 0.8, 0.3, 1) 120ms both;
+}

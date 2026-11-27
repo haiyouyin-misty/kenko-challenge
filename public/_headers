@@ -1,0 +1,25 @@
+# Cloudflare Pages / Netlify 用の HTTP ヘッダー設定。
+#
+# <meta> タグでは効かない項目をここで指定する。
+# 詳細は docs/PRIVACY_SECURITY.md「6. 既知の限界」を参照。
+#
+# ⚠️ これらは「鍵」ではない。
+#    検索避けと、よくある攻撃への基本的な守りであって、
+#    URL を知っている人のアクセスを拒否するものではない。
+
+/*
+  # 他サイトの中に埋め込まれない（クリックジャッキング対策）
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+
+  # ファイルの種類を勝手に推測させない
+  X-Content-Type-Options: nosniff
+
+  # どこから来たかを他サイトへ伝えない
+  Referrer-Policy: no-referrer
+
+  # 検索エンジンに載せない（robots.txt と合わせて二重に指定する）
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex
+
+  # 使わない端末機能を明示的に切る
+  Permissions-Policy: geolocation=(), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()
