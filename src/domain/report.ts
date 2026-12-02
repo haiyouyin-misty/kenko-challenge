@@ -151,10 +151,8 @@ export function buildWeeklyMessages(report: WeeklyReport): string[] {
     messages.push('また今週から、できるところから始めていきましょう')
   }
 
-  if (report.lightModeDays > 0) {
-    messages.push(
-      `体調を優先した日が${report.lightModeDays}日 ありました。上手に休めています`,
-    )
+  if (report.restDays > 0) {
+    messages.push(`おやすみにした日が${report.restDays}日 ありました。上手に休めています`)
   }
 
   return messages

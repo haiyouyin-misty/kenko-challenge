@@ -21,6 +21,7 @@ import {
   validateTargetMinutes,
 } from '@/domain/activities'
 import { getSaveConfirmation } from '@/domain/messages'
+import { splitEarnedPoints } from '@/domain/points'
 import {
   buildWorkMinutesByDate,
   validateWorkMinutes,
@@ -258,9 +259,10 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
         setState(loaded)
 
         feedbackCounter.current += 1
-        const earnedPoints = result.earnedTransactions.reduce(
-          (sum, row) => sum + row.points,
-          0,
+        /* おかえりボーナスは、運動のポイントと合わせずに別に知らせる（2026-12-01）。
+           合わせると「+15pt」になり、戻ってきたことに点が付いたと伝わりにくいため。 */
+        const { regular: earnedPoints, returnBonus: returnBonusPoints } = splitEarnedPoints(
+          result.earnedTransactions,
         )
 
         /* 今日できたことの手ごたえを 1 つだけ添える。
@@ -286,6 +288,7 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
           id: feedbackCounter.current,
           message: getSaveConfirmation(feedbackCounter.current),
           earnedPoints,
+          returnBonusPoints,
           newBadges: result.newBadges,
           highlight,
         })

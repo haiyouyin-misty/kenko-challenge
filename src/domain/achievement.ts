@@ -126,14 +126,36 @@ export function hasAnyActivity(
 /**
  * 継続（連続日数）にカウントする日か。
  *
- * 少しでも動いた日に加え、本人が選んだ「コンディション調整日」も
- * 継続に含める。休養を選ぶことを「失敗」にしないための仕様。
+ * 少しでも動いた日に加え、本人が「おやすみ」を選んだ日も（0分でも）
+ * 継続に含める。休むことを選んでも「失敗」にしないための仕様。
+ * （2026-12-01 に「コンディション調整日」を「おやすみの日」に変えたが、
+ *   数え方はそのまま。運動した日は、おやすみを選んでいても前から数えている）
  */
 export function countsTowardContinuity(
   record: ActivityFields & Pick<DayRecord, 'isLightMode'>,
   activities?: readonly GoalActivity[],
 ): boolean {
   return hasAnyActivity(record, activities) || record.isLightMode
+}
+
+/**
+ * 本人が運動をせずに「おやすみ」にした日か（🌿・2026-12-01）。
+ *
+ * ── 保存の形は変えていない ──────────────────────────
+ * 「おやすみ」を選んだかどうかは、前と同じ `isLightMode` に入っている
+ * （以前の「今日は軽めに」。名前は古いが、DB・控えの形を変えないために残した）。
+ * 2026-12-01 のご本人の指示で、意味を「本人が運動をせずにおやすみにした日」にした。
+ *
+ * ── 運動を記録した日は、おやすみの日にしない ──────────
+ * おやすみを選んでいても、運動の分数が入っていれば運動の日として扱う
+ * （カレンダーは 🌱 や運動の印を出し、🌿 は出さない）。動いたことを隠さないため。
+ * 記録そのもの（`isLightMode` も分数も）は書き換えない。
+ */
+export function isRestDay(
+  record: ActivityFields & Pick<DayRecord, 'isLightMode'>,
+  activities?: readonly GoalActivity[],
+): boolean {
+  return record.isLightMode && !hasAnyActivity(record, activities)
 }
 
 /** 目標を達成した運動の数。ミッション表示などに使う。 */

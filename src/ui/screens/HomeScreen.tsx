@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, Flag } from 'lucide-react'
-import { getTotalActiveMinutes } from '@/domain/achievement'
+import { isRestDay } from '@/domain/achievement'
 import {
   buildActivityProgressMessage,
   getActivityMinutes,
@@ -18,12 +18,12 @@ import {
   buildMissions,
   getComebackMessage,
   getGreeting,
-  getLightModeMessage,
+  getRestDayMessage,
   getCareAdvice,
   isMissionComplete,
   MISSION_COMPLETE_MESSAGE,
 } from '@/domain/messages'
-import { getPointsForDate } from '@/domain/points'
+import { getPointsForDate, getReturnBonusPointsForDate } from '@/domain/points'
 import {
   buildRewardProgress,
   formatNextRewardLabel,
@@ -41,7 +41,12 @@ import {
   detectComeback,
   formatStreakDisplay,
 } from '@/domain/gamification'
-import { BADGE_DEFINITIONS, createEmptyDayRecordInput } from '@/domain/types'
+import {
+  BADGE_DEFINITIONS,
+  createEmptyDayRecordInput,
+  POINT_REASON_EMOJI,
+  POINT_REASON_LABELS,
+} from '@/domain/types'
 import { ActivityInput } from '../components/ActivityInput'
 import {
   Card,
@@ -93,8 +98,8 @@ export function HomeScreen() {
   // 今日まだ記録が無くても、同じ形で扱えるようにしておく
   const activityRecord = todayRecord ?? createEmptyDayRecordInput(today)
   const ateSweets = todayRecord?.ateSweets ?? false
-  const isLightMode = todayRecord?.isLightMode ?? false
-  const totalMinutes = getTotalActiveMinutes(activityRecord, activities)
+  // 本人が運動をせずに「おやすみ」にした日か（運動を記録したら、おやすみの日ではなくなる）
+  const restDay = todayRecord ? isRestDay(todayRecord, activities) : false
 
   const seed = seedFromDate(today)
 
@@ -110,6 +115,13 @@ export function HomeScreen() {
   const sweetCount = useMemo(() => getWeeklySweetCount(records, today), [records, today])
   const todayPoints = useMemo(
     () => getPointsForDate(transactions, today),
+    [transactions, today],
+  )
+  /* 今日付いた「おかえりボーナス」（2026-12-01）。
+     運動のポイントと合わせずに、別の知らせとして出す。
+     記録から導出されたポイントを読むだけで、何も保存しない。 */
+  const returnBonusToday = useMemo(
+    () => getReturnBonusPointsForDate(transactions, today),
     [transactions, today],
   )
   const stats = useMemo(
@@ -293,6 +305,23 @@ export function HomeScreen() {
         </Card>
       )}
 
+      {/* ── おかえりボーナス（今日ついた日だけ・2026-12-01） ──
+          運動のポイントと合わせて「+15pt」と出すと、戻ってきたこと自体に点が付いたと
+          伝わりにくい。そこで別の知らせにして、その日のあいだはホームに残す
+          （保存したときのお知らせは数秒で消え、バッジのお祝いが重なると見えないため）。
+          ポイントは読むだけ。記録を消してボーナスが外れれば、この知らせも消える。 */}
+      {returnBonusToday > 0 && (
+        <Card className="mb-4 border-brand-200 bg-brand-50">
+          <p className="text-xl font-bold text-brand-800">
+            <span aria-hidden="true">{POINT_REASON_EMOJI.returnBonus}</span>{' '}
+            {POINT_REASON_LABELS.returnBonus} +{returnBonusToday}pt
+          </p>
+          <p className="mt-1 text-base text-brand-700">
+            戻ってきたことが素晴らしいです。今日のポイントに入っています
+          </p>
+        </Card>
+      )}
+
       {/* ── 体調への配慮（該当日のみ） ── */}
       {care.shouldRest && (
         <div className="mb-4 space-y-2">
@@ -303,9 +332,9 @@ export function HomeScreen() {
         </div>
       )}
 
-      {isLightMode && !care.shouldRest && (
+      {restDay && !care.shouldRest && (
         <div className="mb-4">
-          <GentleNotice emoji="🌿">{getLightModeMessage(totalMinutes)}</GentleNotice>
+          <GentleNotice emoji="🌿">{getRestDayMessage()}</GentleNotice>
         </div>
       )}
 

@@ -29,7 +29,13 @@ export interface SaveFeedback {
   /** 表示の重複を避けるための連番 */
   id: number
   message: string
+  /** 今回の保存で付いたポイント（おかえりボーナスを除く） */
   earnedPoints: number
+  /**
+   * 今回の保存で付いた「おかえりボーナス」（付かなければ 0 か省略）。
+   * 運動のポイントと合わせず、別に知らせる（2026-12-01）。
+   */
+  returnBonusPoints?: number
   newBadges: BadgeId[]
   /**
    * 今日できたことの、ひとことの手ごたえ（任意）。

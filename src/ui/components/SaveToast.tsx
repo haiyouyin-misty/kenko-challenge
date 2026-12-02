@@ -18,6 +18,8 @@ export function SaveToast() {
 
   if (!feedback) return null
 
+  const returnBonusPoints = feedback.returnBonusPoints ?? 0
+
   return (
     <div
       role="status"
@@ -30,6 +32,14 @@ export function SaveToast() {
           {feedback.earnedPoints > 0 && (
             <span className="ml-2 rounded-full bg-white/20 px-2 py-0.5">
               +{feedback.earnedPoints}pt
+            </span>
+          )}
+          {/* おかえりボーナスは、運動のポイントと合わせずに別に出す（2026-12-01）。
+              合わせると「+15pt」になり、戻ってきたことに点が付いたと伝わりにくいため。
+              ホームには、その日のあいだ残る知らせも出る（HomeScreen）。 */}
+          {returnBonusPoints > 0 && (
+            <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-white/20 px-2 py-0.5">
+              おかえりボーナス +{returnBonusPoints}pt
             </span>
           )}
         </p>

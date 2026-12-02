@@ -41,10 +41,17 @@
  *   アウトドア … クリーム色の帯のニット帽・えり足の短い髪・ネックゲイター・
  *                タイツの上に山歩き用のスカート
  *
- * ⚠️ **男性 4 人の絵は 1 本の線も変えない。**
+ * ⚠️ **男性 4 人の絵は、ご本人の判断なしに 1 本の線も変えない。**
  * 女性版の部品は、男性の id では何も描かない（`null` を返す）ようにしてあり、
- * 描いた SVG の文字列が足す前と同じであることを `avatarGolden.test.tsx` で固定している。
+ * 描いた SVG の文字列を `avatarGolden.test.tsx` で固定している。
  * 背負う荷物とストックは型ごとに共通（`avatarStyleOf`）。
+ *
+ * ── 男性のナチュラルとアクティブの髪（2026-12-01・ご本人の判断）──
+ * 前は、ナチュラルが「肩にかかる長さ」、アクティブが「後ろで結んだ髪と赤い髪留め」で、
+ * ご本人から「男性のアクティブが女性に見える」と言われた（取り違えではなく、髪型のため）。
+ * 2 人とも **帽子の下からのぞく短い髪**（耳より後ろ・えり足より上で止める）にした。
+ * 変えたのは髪だけで、帽子・服・荷物・手足・id・名前は前のまま。
+ * 女性版 4 人と、男性のカジュアル・アウトドアは変えていない。
  */
 
 import type { ReactNode } from 'react'
@@ -305,16 +312,11 @@ function Pack({ avatarId }: { avatarId: AvatarId }) {
 function HairBack({ avatarId, color }: { avatarId: AvatarId; color: string }) {
   switch (avatarId) {
     case 'natural':
-      // 肩にかかる長さ
-      return <path d="M -2.6 -54 Q -3.6 -45 0.6 -42.6 L 3 -45.6 Q -0.2 -49.6 1 -55.5 Z" fill={color} />
+      // 短い髪は頭の上に描く（HeadTop）。後ろへ垂れる髪は無い
+      return null
     case 'active':
-      // 後ろで結んだ髪
-      return (
-        <>
-          <path d="M -1.2 -53.4 Q -8.4 -52.6 -7.4 -44.6 Q -4.2 -47.8 -0.6 -48.8 Z" fill={color} />
-          <circle cx="-1.4" cy="-51.6" r="1.1" fill="#e2654d" />
-        </>
-      )
+      // 短い髪は頭の上に描く（HeadTop）。後ろへ垂れる髪は無い
+      return null
     case 'casual':
       return null
     case 'outdoor':
@@ -360,18 +362,20 @@ function HairBack({ avatarId, color }: { avatarId: AvatarId; color: string }) {
 function HeadTop({ avatarId, color }: { avatarId: AvatarId; color: string }) {
   switch (avatarId) {
     case 'natural':
-      // つばの広い日よけ帽子
+      // つばの広い日よけ帽子と、その下からのぞく短い髪（耳より後ろ・えり足より上で止める）
       return (
         <g stroke={EDGE} strokeWidth="1.8" strokeLinejoin="round" paintOrder="stroke">
+          <path d="M -2.7 -53.4 Q -3 -50.4 -2 -48.8 Q -0.6 -48.6 0 -49.6 L 0.4 -53.2 Z" fill={color} strokeWidth="1.2" />
           <path d="M -1.2 -55.4 Q -0.8 -62.2 4.4 -62.2 Q 9.6 -62.2 9.8 -55.4 Z" fill="#e7d3a7" />
           <ellipse cx="4.4" cy="-55.6" rx="10.6" ry="2.3" fill="#e7d3a7" />
           <path d="M -0.9 -57.6 L 9.5 -57.6 L 9.7 -55.9 L -1.1 -55.9 Z" fill="#9b6f45" strokeWidth="0" />
         </g>
       )
     case 'active':
-      // キャップ
+      // キャップと、その下からのぞく短い髪（耳より後ろ・えり足より上で止める）
       return (
         <g stroke={EDGE} strokeWidth="1.8" strokeLinejoin="round" paintOrder="stroke">
+          <path d="M -2.7 -52.8 Q -3 -50.4 -2 -48.8 Q -0.6 -48.6 0 -49.6 L 0.4 -52.6 Z" fill={color} strokeWidth="1.2" />
           <path d="M -2 -53.2 Q -1.8 -60.6 4.4 -60.6 Q 10.2 -60.2 10.4 -53.8 Z" fill="#e2654d" />
           <path d="M 8.6 -54.4 Q 13.8 -55 15 -53 Q 12.4 -52.4 8.6 -53 Z" fill="#b94a37" />
         </g>

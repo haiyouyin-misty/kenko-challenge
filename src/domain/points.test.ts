@@ -10,7 +10,9 @@ import {
   detectReturnBonus,
   getPointsForDate,
   getPointsInRange,
+  getReturnBonusPointsForDate,
   reconcileTransactions,
+  splitEarnedPoints,
   sumPoints,
 } from './points'
 import type { BusinessDate } from './date'
@@ -458,7 +460,7 @@ describe('detectReturnBonus', () => {
     expect(detectReturnBonus(records, '2026-08-05')).toBe(false)
   })
 
-  it('コンディション調整日も継続としてカウントされる', () => {
+  it('おやすみの日（以前のコンディション調整日）も継続としてカウントされる', () => {
     const records = [
       rec('2026-08-03', { walkingMinutes: 30 }),
       rec('2026-08-05', { walkingMinutes: 0, isLightMode: true }),
@@ -677,5 +679,53 @@ describe('集計ヘルパー', () => {
 
   it('空配列は 0', () => {
     expect(sumPoints([])).toBe(0)
+  })
+})
+
+/* --------------------------------------------------------------------------
+   おかえりボーナスを、運動のポイントと分けて伝える（2026-12-01）
+   -------------------------------------------------------------------------- */
+
+describe('おかえりボーナスを分けて伝える', () => {
+  // 8/3 に記録し、2 日あけて 8/6 に戻ってきた
+  const drafts = buildExpectedTransactions(
+    [rec('2026-08-03', { walkingMinutes: 30 }), rec('2026-08-06', { walkingMinutes: 30 })],
+    '2026-08-06',
+  )
+  const returnDay = drafts.filter((row) => row.targetDate === '2026-08-06')
+
+  it('戻ってきた日は、運動の +10pt とおかえりボーナスの +5pt に分ける（合わせて 15pt と出さない）', () => {
+    expect(splitEarnedPoints(returnDay)).toEqual({ regular: 10, returnBonus: 5 })
+  })
+
+  it('おかえりボーナスが無いときは 0', () => {
+    const firstDay = drafts.filter((row) => row.targetDate === '2026-08-03')
+    expect(splitEarnedPoints(firstDay)).toEqual({ regular: 10, returnBonus: 0 })
+    expect(splitEarnedPoints([])).toEqual({ regular: 0, returnBonus: 0 })
+  })
+
+  it('分けても合計は同じ（今日のポイントは 15pt のまま。見せ方を分けるだけ）', () => {
+    const { regular, returnBonus } = splitEarnedPoints(returnDay)
+    expect(regular + returnBonus).toBe(getPointsForDate(drafts, '2026-08-06'))
+    expect(getPointsForDate(drafts, '2026-08-06')).toBe(15)
+  })
+
+  it('その日のおかえりボーナスだけを読む（ほかの日・ほかの理由は数えない）', () => {
+    expect(getReturnBonusPointsForDate(drafts, '2026-08-06')).toBe(POINT_VALUES.returnBonus)
+    expect(getReturnBonusPointsForDate(drafts, '2026-08-03')).toBe(0)
+    expect(getReturnBonusPointsForDate(drafts, '2026-08-07')).toBe(0)
+  })
+
+  it('空いた日をあとから埋めると、ボーナスが消え、知らせも出なくなる（記録から導出するため）', () => {
+    const filled = buildExpectedTransactions(
+      [
+        rec('2026-08-03', { walkingMinutes: 30 }),
+        rec('2026-08-04', { walkingMinutes: 30 }),
+        rec('2026-08-05', { walkingMinutes: 30 }),
+        rec('2026-08-06', { walkingMinutes: 30 }),
+      ],
+      '2026-08-06',
+    )
+    expect(getReturnBonusPointsForDate(filled, '2026-08-06')).toBe(0)
   })
 })

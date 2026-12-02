@@ -7,7 +7,7 @@
  * 今日の記録では、これまでどおり「今日」と出すこと。
  *
  * 変えたのは **表示だけ**。言い方が変わっても、
- * 保存される値（日付・体調・軽めの日・運動の分数）は同じであることも見る。
+ * 保存される値（日付・体調・おやすみ（以前の軽めの日）・運動の分数）は同じであることも見る。
  *
  * テストの「今日」は 2026-08-19（水）に固定してある（src/test/setup.ts）。
  * 使うデータはすべて架空。
@@ -29,7 +29,7 @@ function wordingFor(word: '今日' | 'この日') {
     sweets: `${word}は甘いものを食べましたか？`,
     condition: `${word}の体調`,
     howSpent: `${word}のすごし方`,
-    light: `${word}は軽めに`,
+    rest: `${word}はおやすみ`,
     workTime: `${word}どれくらい作業したかを残せます。ポイントには関係ありません。`,
     memoExample: `${word}はいい天気でした`,
   }
@@ -66,7 +66,7 @@ function expectWording(word: '今日' | 'この日') {
   expect(screen.getByRole('heading', { level: 2, name: wording.condition })).toBeInTheDocument()
   expect(screen.getByRole('heading', { level: 2, name: wording.howSpent })).toBeInTheDocument()
   expect(screen.getByText(wording.sweets)).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: wording.light })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: wording.rest })).toBeInTheDocument()
   expect(screen.getByText(wording.workTime)).toBeInTheDocument()
   expect(screen.getByPlaceholderText(wording.memoExample)).toBeInTheDocument()
 }
@@ -76,7 +76,7 @@ function expectNoWording(word: '今日' | 'この日') {
   expect(screen.queryByRole('heading', { level: 2, name: wording.condition })).toBeNull()
   expect(screen.queryByRole('heading', { level: 2, name: wording.howSpent })).toBeNull()
   expect(screen.queryByText(wording.sweets)).toBeNull()
-  expect(screen.queryByRole('button', { name: wording.light })).toBeNull()
+  expect(screen.queryByRole('button', { name: wording.rest })).toBeNull()
   expect(screen.queryByText(wording.workTime)).toBeNull()
   expect(screen.queryByPlaceholderText(wording.memoExample)).toBeNull()
 }
@@ -115,7 +115,7 @@ describe('記録画面の「今日 / この日」の言い方', () => {
     await screen.findByRole('button', { name: 'この日を記録する' })
     await user.click(screen.getByRole('button', { name: 'ウォーキング 30分' }))
     await user.click(screen.getByRole('button', { name: '良い' }))
-    await user.click(screen.getByRole('button', { name: 'この日は軽めに' }))
+    await user.click(screen.getByRole('button', { name: 'この日はおやすみ' }))
     await user.click(screen.getByRole('button', { name: 'この日を記録する' }))
 
     const db = await getDB()

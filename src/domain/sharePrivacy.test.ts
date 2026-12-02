@@ -113,12 +113,27 @@ describe('共有テキストに個人的なものを入れない', () => {
     ).toBeLessThanOrEqual(2)
   })
 
-  it('コンディション調整日だったことも書かない', () => {
-    // 「軽めにした日」が分かると、体調を推測されてしまう
+  it('おやすみの日（以前のコンディション調整日）だったことも書かない', () => {
+    // 「おやすみにした日」「軽めにした日」が分かると、体調を推測されてしまう
     const text = buildText()
     expect(text).not.toContain('軽め')
     expect(text).not.toContain('お休み')
     expect(text).not.toContain('休んだ')
+    expect(text).not.toContain('おやすみ')
+  })
+
+  it('運動をせずにおやすみにした日があっても、そのことを書かない', () => {
+    // 2026-12-01 から 🌿 は「おやすみの日」。運動 0 分のおやすみの日を入れて確かめる
+    const records = [
+      ...recordsWithSensitiveData(),
+      makeDayRecord('2026-08-20', { isLightMode: true, condition: 'unwell' }),
+    ]
+    const report = buildWeeklyReport(records, TRANSACTIONS, '2026-08-17', '2026-08-20')
+    expect(report.restDays).toBe(1)
+    const text = buildShareText(report)
+    for (const word of ['おやすみ', '休', '軽め', '体調', '🌿']) {
+      expect(text, `「${word}」が共有文に入っている`).not.toContain(word)
+    }
   })
 })
 

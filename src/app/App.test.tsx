@@ -805,7 +805,7 @@ describe('カレンダー画面', () => {
     expect(screen.getByText('印の見かた')).toBeInTheDocument()
     expect(screen.getByText(/ウォーキングとトランポリンの両方/)).toBeInTheDocument()
     expect(screen.getByText(/ダンベルトレーニング30分/)).toBeInTheDocument()
-    expect(screen.getByText(/コンディション調整日/)).toBeInTheDocument()
+    expect(screen.getByText(/おやすみの日（運動を休むと本人が決めた日）/)).toBeInTheDocument()
   })
 
   it('記録した日が読み上げ用のラベルにも反映される', async () => {

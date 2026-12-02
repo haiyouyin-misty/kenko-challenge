@@ -144,6 +144,31 @@ describe('初めて開いたとき', () => {
     expect(await motherState()).toEqual(before)
   })
 
+  it('開いた時点では「おかえりバッジ」は未獲得。今日ウォーキング 30分を記録すると、それだけが新しく取れ、おかえりボーナス +5pt が付く', async () => {
+    // 2026-12-01 の夜（ご本人の指示）: 審査の方が自分で記録して、おかえりバッジのお祝いを見られるようにした
+    await prepareDemoOnFirstVisit()
+    const profile = await localRepository.getAnyProfile()
+    if (!profile) throw new Error('no profile')
+
+    const before = (await localRepository.listUserBadges(profile.id)).map((badge) => badge.badgeId)
+    expect(before).not.toContain('welcomeBack')
+    expect(before.length).toBeGreaterThan(0)
+
+    const result = await localRepository.saveDayRecord(profile.id, {
+      ...createEmptyDayRecordInput(todayJst()),
+      walkingMinutes: 30,
+      activityMinutes: { walking: 30 },
+    })
+    expect(result.newBadges).toEqual(['welcomeBack'])
+    const bonus = result.earnedTransactions.filter((row) => row.reason === 'returnBonus')
+    expect(bonus.map((row) => row.points)).toEqual([5])
+    expect(
+      result.earnedTransactions
+        .filter((row) => row.reason !== 'returnBonus')
+        .reduce((sum, row) => sum + row.points, 0),
+    ).toBe(10)
+  })
+
   it('開き直しても入れ直さない（保存庫の中身は 1 つも変わらない）', async () => {
     await prepareDemoOnFirstVisit()
     const before = await snapshot()

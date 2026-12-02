@@ -13,6 +13,7 @@ import type { ActivityFields } from './achievement'
 import {
   DAILY_GOAL_MINUTES,
   getTotalActiveMinutes,
+  isRestDay,
   needsBodyCare,
 } from './achievement'
 import {
@@ -111,12 +112,16 @@ export function getDumbbellMessage(minutes: number): string {
   return getActivityMessage('dumbbell', minutes)
 }
 
-/** 軽めモードの日は、達成できなくても前向きに伝える */
-export function getLightModeMessage(totalMinutes: number): string {
-  if (totalMinutes > 0) {
-    return `🌿 今日は体調を優先しました。${totalMinutes}分 動けました`
-  }
-  return '🌿 今日は体調を優先しましょう'
+/**
+ * 本人が運動をせずに「おやすみ」にした日の一言（2026-12-01）。
+ *
+ * 以前の「軽めモード」の一言（`getLightModeMessage`）を置き換えた。
+ * 絵文字 🌿 は表示する側（`GentleNotice`）が付けるので、ここには入れない
+ * （前は文の頭にも 🌿 があり、画面で 🌿 が 2 つ並んでいた）。
+ * 運動を記録した日は「おやすみの日」ではないので、この一言は使わない（`isRestDay`）。
+ */
+export function getRestDayMessage(): string {
+  return '今日はおやすみの日です。ゆっくり休みましょう'
 }
 
 /* ==========================================================================
@@ -186,7 +191,12 @@ const DEFAULT_MISSION_ACTIVITIES: readonly MissionActivity[] = ACTIVITY_DEFINITI
 
 /**
  * 今日のミッション。
- * 軽めモードの日は「休むこと」を含めた内容に切り替える。
+ *
+ * - おやすみの日（本人がおやすみを選び、運動の記録が無い日）は、
+ *   運動のミッションを出さず「ゆっくり休む」にする（2026-12-01）。
+ *   休むと決めた日に「少し動く」を並べると、休むことを否定してしまうため
+ * - おやすみを選んだあとに少し動いた日と、体調が悪い日は、
+ *   これまでどおり「できる範囲で少し動く」の軽い内容にする
  *
  * 達成できていない項目も「⬜」で並ぶだけにして、
  * できなかったことを言葉で指摘しない。
@@ -201,6 +211,13 @@ export function buildMissions(
      既定を使うのは、設定そのものを渡されなかったときだけ。 */
   const list = activities ?? DEFAULT_MISSION_ACTIVITIES
   const totalMinutes = record ? getTotalActiveMinutes(record, list) : 0
+
+  if (record && isRestDay(record, list)) {
+    return [
+      { id: 'rest', label: 'ゆっくり休む', done: true },
+      { id: 'record', label: '今日を記録する', done: hasSavedToday },
+    ]
+  }
 
   if (record?.isLightMode || (record && needsBodyCare(record))) {
     return [

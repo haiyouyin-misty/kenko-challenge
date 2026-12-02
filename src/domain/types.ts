@@ -187,7 +187,11 @@ export interface DayRecord {
   memo: string
   /** 任意記録。未入力は null。 */
   weight: number | null
-  /** 本人が選んだ「今日は軽めモード」 */
+  /**
+   * 本人が「今日はおやすみ」を選んだか（2026-12-01 から。以前の「今日は軽めに」）。
+   * 名前は古いが、DB・控えの形を変えないためにそのまま使う。
+   * 運動の記録が無い日だけ「おやすみの日」🌿 になる（`isRestDay`）。
+   */
   isLightMode: boolean
   createdAt: string
   updatedAt: string

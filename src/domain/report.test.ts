@@ -61,9 +61,9 @@ describe('buildWeeklyReport', () => {
     expect(dumbbellReport.dumbbellAchievedDays).toBe(1)
   })
 
-  it('積み重ねた日とコンディション調整日を分けて数える', () => {
+  it('積み重ねた日とおやすみの日を分けて数える', () => {
     expect(report.activeDays).toBe(6)
-    expect(report.lightModeDays).toBe(1)
+    expect(report.restDays).toBe(1)
   })
 
   it('甘いものの回数を数える', () => {
@@ -127,8 +127,26 @@ describe('buildWeeklyMessages（責めない文言）', () => {
     expect(buildWeeklyMessages(report).join('\n')).toContain('今週は6日 積み重ねました')
   })
 
-  it('コンディション調整日を肯定的に扱う', () => {
-    expect(buildWeeklyMessages(report).join('\n')).toContain('上手に休めています')
+  it('おやすみの日を肯定的に扱う', () => {
+    expect(buildWeeklyMessages(report).join('\n')).toContain(
+      'おやすみにした日が1日 ありました。上手に休めています',
+    )
+  })
+
+  it('おやすみを選んでも運動した日は、おやすみの日として伝えない', () => {
+    const moved = [
+      ...lastWeek,
+      ...thisWeek.filter((record) => record.date !== '2026-08-09'),
+      makeDayRecord('2026-08-09', { isLightMode: true, walkingMinutes: 10 }),
+    ]
+    const movedReport = buildWeeklyReport(
+      moved,
+      transactionsFor(moved, '2026-08-09'),
+      '2026-08-03',
+      '2026-08-09',
+    )
+    expect(movedReport.restDays).toBe(0)
+    expect(buildWeeklyMessages(movedReport).join('\n')).not.toContain('おやすみ')
   })
 
   it('減った項目には触れない（減少・失敗の表現を出さない）', () => {

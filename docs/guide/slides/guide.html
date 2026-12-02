@@ -26,6 +26,10 @@
     font-family: var(--font);
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+    /* 日本語を文節の切れ目で改行する（「受け取りまし／た」「2／回」のような切れ方を防ぐ）。
+       文節が 1 行に収まらないときだけ、文節の途中で折り返す */
+    word-break: auto-phrase;
+    overflow-wrap: break-word;
   }
   .slide {
     position: relative;
@@ -62,6 +66,18 @@
   }
   .shot figcaption { margin-top: 8px; font-size: 15.5px; line-height: 1.5; color: var(--ink-2); }
   .shot figcaption b { color: var(--ink); }
+  /* 写真の説明の中の番号（写真の枠の番号と同じ色・形） */
+  .shot figcaption .n {
+    display: inline-block; width: 24px; height: 24px; border-radius: 50%; margin-right: 6px;
+    background: var(--accent); color: #fff; font: 800 14px/24px var(--font); text-align: center; vertical-align: 1px;
+  }
+  /* 番号つきの説明を 1 行ずつ並べ、折り返した行は番号の右（文の頭）にそろえる */
+  .shot figcaption.legend { display: grid; gap: 4px; }
+  .shot figcaption.legend .row { display: grid; grid-template-columns: 30px 1fr; align-items: start; }
+  .shot figcaption.legend .n { margin: 0; vertical-align: 0; }
+  a { color: var(--brand-dark); }
+  /* 意味のまとまり（絵文字と名前・山と標高・「声をかける」など）を行の途中で分けない */
+  .nw { white-space: nowrap; }
   .ring {
     position: absolute;
     border: 3px solid var(--accent);
@@ -128,6 +144,13 @@
     line-height: 1.6;
   }
   .why b { color: var(--brand-dark); }
+  /* 備考の中で、写真の番号を指す文（3 枚目の「3」）。写真の番号と同じ緑の丸にし、
+     折り返した行は番号の右（文の頭）にそろえる（2026-12-02） */
+  .why .ref { display: grid; grid-template-columns: 30px 1fr; align-items: start; }
+  .why .ref .n {
+    width: 24px; height: 24px; border-radius: 50%; margin-top: 1px;
+    background: var(--brand); color: #fff; font: 800 14px/24px var(--font); text-align: center;
+  }
   .inline-points { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-top: 14px; font-size: 16.5px; line-height: 1.5; }
   .inline-points span { display: inline-flex; gap: 8px; align-items: baseline; }
   .inline-points .n {
@@ -149,8 +172,22 @@
   .cover ul { margin: 22px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
   .cover li { font-size: 18px; line-height: 1.5; padding-left: 26px; position: relative; }
   .cover li::before { content: "✓"; position: absolute; left: 0; color: var(--brand); font-weight: 800; }
+  /* 表紙で目立たせる言葉（蛍光ペンを引いたような色の帯）。色だけに頼らず太字も併用。
+     帯はグラデーションではなく単色で塗る（グラデーションの帯は、Windows の描画機能で PDF を
+     画像にしたときに表示されなかった。2026-12-02） */
+  .hl {
+    font-weight: 700; background-color: #fcdcc6; padding: 1px 3px; border-radius: 3px;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  }
   .meta { margin-top: 22px; padding: 13px 16px; border-radius: 10px; background: #fff; border: 1px solid var(--line); font-size: 14.5px; line-height: 1.75; color: var(--ink-2); }
   .meta b { color: var(--ink); }
+
+  /* ---------- お礼（最後の 1 枚） ----------
+     表紙と同じ紙の色・字・緑で、表紙と同じ高さの中心に「名前」と「お礼」をひとまとまりに置く。
+     線・枠・絵・飾りは足さない */
+  .closing { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding-bottom: 40px; text-align: center; }
+  .closing .name { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: 0.06em; color: var(--brand); }
+  .closing .thanks { margin: 22px 0 0; font-size: 44px; font-weight: 700; line-height: 1.6; color: var(--brand-dark); }
 
   /* ---------- 概要のカード ---------- */
   .card3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 18px; }
@@ -167,15 +204,15 @@
   td code { font-family: Consolas, "BIZ UDGothic", monospace; font-size: 14.5px; color: var(--brand-dark); }
 
   /* ---------- 役割 ---------- */
-  .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 18px; }
-  .role { padding: 16px 20px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
-  .role h3 { margin: 0 0 8px; font-size: 19px; }
+  .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 30px; }
+  .role { padding: 26px 30px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+  .role h3 { margin: 0 0 12px; font-size: 24px; }
   .role.me h3 { color: var(--accent); }
   .role.ai h3 { color: var(--brand-dark); }
-  .role ul { margin: 0; padding-left: 20px; font-size: 16px; line-height: 1.7; }
-  .decisions { margin-top: 18px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .decisions div { padding: 13px 15px; border-radius: 10px; background: var(--accent-soft); font-size: 15px; line-height: 1.6; }
-  .decisions b { display: block; color: var(--accent); font-size: 16px; margin-bottom: 3px; }
+  .role ul { margin: 0; padding-left: 22px; font-size: 20px; line-height: 1.9; }
+  .example { margin-top: 30px; padding: 18px 24px; border-radius: 10px; background: var(--accent-soft); font-size: 19px; line-height: 1.6; }
+  .example b { color: var(--accent); }
+  .note { margin: 22px 0 0; font-size: 16.5px; line-height: 1.6; color: var(--ink-2); }
 
   /* ---------- データの流れの図 ---------- */
   .flow { display: grid; grid-template-columns: 1fr; gap: 10px; }
@@ -193,21 +230,22 @@
     <div>
       <div class="kicker">採用ご担当者さま向け ｜ 画面で見るガイド</div>
       <h1>健康チャレンジ</h1>
-      <p class="lead">母の運動習慣を、<b>楽しく</b>・<b>休んでも戻ってこられる</b>ように支える Web アプリです。</p>
+      <p class="lead">母の運動習慣を、<b>楽しく</b>・<b>休んでも<span class="nw">戻ってこられる</span></b>ように支える Web アプリです。</p>
       <ul>
-        <li>1回押すだけで記録。目標に届かない日も「積み重ね」として残る</li>
-        <li>休んでもポイントは減らない。戻ってきた日を迎える言葉とボーナス</li>
-        <li>ためたポイントで、実在の山を登る「登山チャレンジ」</li>
+        <li>1回押すだけで記録。目標に届かない日も<span class="nw hl">「積み重ね」として残る</span></li>
+        <li><span class="hl">休んでもポイントは減らない</span>。戻ってきた日を迎える言葉とボーナス</li>
+        <li>貯めたポイントで、実在の山を登る<span class="nw hl">「登山チャレンジ」</span></li>
       </ul>
       <div class="meta">
-        <b>体験の目安：</b>約4分（このガイドの 3〜9 枚目と同じ順番）<br>
-        <b>推奨：</b>パソコンの Chrome / Edge（スマートフォンでも動きます）<br>
-        <b>記録：</b>見る方のブラウザの中だけに保存。外部へは送信しません
+        <b>デモ：</b><a href="https://kenko-challenge-demo.pages.dev">kenko-challenge-demo.pages.dev</a>（ログイン不要）<br>
+        <b>推奨：</b>パソコンの Chrome / Edge<br>
+        ※ タッチ画面でスクロールしにくい場合は、画面右側の<span class="nw">スクロールバー</span>をマウスでお使いください<br>
+        <b>記録：</b>外部へは送信せず、見る方のブラウザの中だけに保存
       </div>
     </div>
     <figure class="shot"><img src="../images/b01-home.png" alt="ホーム画面"></figure>
   </div>
-  <div class="ft"><span>画面はすべて架空のデモデータ（呼び名「サンプル」）で撮影しています</span><span>1 / 18</span></div>
+  <div class="ft"><span>画面はすべて架空のデモデータ（呼び名「サンプル」）で撮影しています</span><span>1 / 19</span></div>
 </section>
 
 <!-- ================================================================ 2 -->
@@ -218,30 +256,30 @@
     <figure class="shot">
       <img src="../images/a05b-home-walking-done.png" alt="記録した直後のホーム">
       <h3>① 1回押すだけで記録</h3>
-      <figcaption>運動ごとに時間のボタン。押した瞬間に保存され、ポイントが付きます。</figcaption>
+      <figcaption>運動ごとにワンクリックの時間ボタンを配置。押した瞬間に保存され、目標の時間に届くとポイントが付きます。</figcaption>
     </figure>
     <figure class="shot">
       <img src="../images/b02-calendar.png" alt="カレンダー">
       <h3>② カレンダーで一目で</h3>
-      <figcaption>運動した日・少しできた日・休んだ日が、印で見分けられます。</figcaption>
+      <figcaption>運動した日・少しできた日・おやすみにした日が、<span class="nw">印で見分けられます。</span></figcaption>
     </figure>
     <figure class="shot">
       <img src="../images/b15-mountain-summit.png" alt="登頂のお知らせ">
       <h3>③ ポイントで山を登る</h3>
-      <figcaption>1pt＝1m。休んでも山は下りず、いつでも続きから登れます。</figcaption>
+      <figcaption>1pt＝1m。休んでも山は下りず、いつでも<span class="nw">続きから登れます。</span></figcaption>
     </figure>
   </div>
   <div class="band">
-    <div><b>使う人</b>50代の母（主にパソコンで入力）。もう1つのカレンダーは、開発者の私（息子）が自分で使うためのものです（15枚目）。</div>
-    <div><b>データ</b>記録は端末のブラウザの中だけ。共有の機能も、外部へ送る仕組みもありません。</div>
-    <div><b>作り方</b>企画・要件・検証・改善の判断は本人。設計・実装・テストは AI（Claude Code）が担当（考えの壁打ちと依頼文づくりには ChatGPT も使用）。</div>
+    <div><b>使う人</b>50代の母。（主にパソコンで入力）もう1つのカレンダーは開発者の私（息子）用で、母と一緒に私も記録を続けながら、使いにくさや改善点を見つけています。（15枚目）</div>
+    <div><b>データ</b>記録は端末のブラウザの中だけに保存。共有の機能も、<span class="nw">健康の記録</span>を外へ送る仕組みもないため、プライバシーの面でも安心して使えます。</div>
+    <div><b>作り方</b>企画・要件・検証・改善の判断は私。設計・実装・テストは AI（Claude Code）が担当。（考えの壁打ちと依頼文づくりには ChatGPT も使用）</div>
   </div>
-  <div class="ft"><span>健康チャレンジ ｜ 画面で見るガイド</span><span>2 / 18</span></div>
+  <div class="ft"><span>健康チャレンジ ｜ 画面で見るガイド</span><span>2 / 19</span></div>
 </section>
 
 <!-- ================================================================ 3 -->
 <section class="slide">
-  <div class="kicker">体験 1 ・ 約30秒</div>
+  <div class="kicker">参考 ・ はじめて使うとき</div>
   <h1>はじめの設定は 3 画面だけ</h1>
   <p class="lead">説明書を読まなくても始められるよう、質問は3つに絞りました。</p>
   <div class="three">
@@ -258,30 +296,31 @@
     <figure class="shot">
       <span class="step">3</span>
       <img src="../images/a03-onboarding-goal.png" alt="目標にする日">
-      <figcaption><b>「今日から始める」</b><br>健康診断などの日を選ぶと、ホームに「あと◯日」が出ます（任意）。</figcaption>
+      <figcaption><b>「今日から始める」</b><br>健康診断などの日を選ぶと、ホームに「あと◯日」が出ます。（任意）</figcaption>
     </figure>
   </div>
-  <div class="ft"><span>健康チャレンジ ｜ 画面で見るガイド</span><span>3 / 18</span></div>
+  <div class="why" style="margin-top:22px"><b>備考：</b>審査用デモは、はじめの設定を済ませた状態でホームから始まるため、この3画面は表示されません。4枚目からお試しください。<span class="ref"><b class="n">3</b><span>目標の日は、あとから追加・削除でき、ホームに出す目標も選び直せます。デモでも、ホームの「健康診断まで あと◯日」を押すと、その画面が開きます。</span></span></div>
+  <div class="ft"><span>健康チャレンジ ｜ 画面で見るガイド</span><span>3 / 19</span></div>
 </section>
 
 <!-- ================================================================ 4 -->
 <section class="slide">
-  <div class="kicker">体験 2 ・ 毎日の記録</div>
+  <div class="kicker">体験 1 ・ 毎日の記録</div>
   <h1>記録は「1回押すだけ」。保存ボタンはありません</h1>
   <div class="two">
     <figure class="shot">
       <div class="frame">
-        <img src="../images/b01-home.png" alt="押す前のホーム">
-        <span class="ring" data-n="1" style="left:30.4%;top:54.3%;width:10.6%;height:8.4%"></span>
+        <img src="../images/d05-demo-before-record.png" alt="押す前のホーム（審査用デモを開いてすぐ）">
+        <span class="ring" data-n="1" style="left:30.3%;top:45.6%;width:10.7%;height:8.9%"></span>
       </div>
       <figcaption><b>押す前</b>：運動ごとに、目標に合わせた時間のボタンが並びます。</figcaption>
     </figure>
     <figure class="shot">
       <div class="frame">
-        <img src="../images/a05b-home-walking-done.png" alt="押した後のホーム">
-        <span class="ring" data-n="2" style="left:30.4%;top:41.6%;width:10.6%;height:8.2%"></span>
-        <span class="ring" data-n="3" style="left:32.9%;top:79.4%;width:33.2%;height:10.4%"></span>
-        <span class="ring" data-n="4" style="left:64%;top:21%;width:26%;height:25.5%"></span>
+        <img src="../images/d06-demo-after-record.png" alt="押した後のホーム（同じデモで「30分」を押した直後）">
+        <span class="ring" data-n="2" style="left:30.3%;top:60.4%;width:10.7%;height:8.9%"></span>
+        <span class="ring" data-n="3" style="left:32.6%;top:78.4%;width:33.7%;height:12%"></span>
+        <span class="ring" data-n="4" style="left:63.7%;top:39.3%;width:26.6%;height:31%"></span>
       </div>
       <figcaption><b>押した後</b>：その場で保存され、目標に届いたことが分かります。</figcaption>
     </figure>
@@ -289,24 +328,24 @@
   <div class="inline-points">
     <span><b class="n">1</b>「30分」を押す</span>
     <span><b class="n">2</b>✓ が付き「ウォーキング達成！」</span>
-    <span><b class="n">3</b>「+10pt」と、その週の手ごたえを1行で</span>
+    <span><b class="n">3</b>目標の時間に届くと、運動ごとに +10pt。休み明けの +5pt は別に知らせる（7枚目）</span>
     <span><b class="n">4</b>今日のミッションにもチェック</span>
   </div>
-  <div class="why"><b>なぜ：</b>入力が面倒だと続かないため。押し間違えたら同じボタンをもう一度押すと取り消せます。目標に届かない日も「12 / 30分」のように積み重ねが残ります。</div>
-  <div class="ft"><span>画面は架空のデモデータです</span><span>4 / 18</span></div>
+  <div class="why"><b>備考：</b>写真は、審査用デモを開いてすぐの画面と、「30分」を押した直後です。デモでは最初の記録で「おかえりバッジ」のお祝いが出ます。「やった！」で閉じると、<span class="nw">この画面です。（7枚目）</span><br>押し間違えたら、同じボタンをもう一度押すと取り消せます。12分のようにボタンにない時間も「じぶんで入力する」から1分単位で記録でき、目標に届かない日も<span class="nw">「12 / 30分」</span>のように積み重ねが残ります。</div>
+  <div class="ft"><span>画面は架空のデモデータです</span><span>4 / 19</span></div>
 </section>
 
 <!-- ================================================================ 5 -->
 <section class="slide">
-  <div class="kicker">体験 2 ・ 小さな達成感</div>
-  <h1>バッジは「取れた瞬間」にお祝い。金・銀・銅は色だけで区別しない</h1>
+  <div class="kicker">体験 1 ・ 小さな達成感</div>
+  <h1>バッジは「取れた瞬間」にお祝い。積み重ねに応じて金・銀・銅の3段階</h1>
   <div class="two">
     <figure class="shot">
       <div class="frame">
         <img src="../images/a06-badge-celebration.png" alt="はじめての記録で出るお祝い">
         <span class="ring" data-n="1" style="left:30.6%;top:16.4%;width:37.8%;height:67.4%"></span>
       </div>
-      <figcaption><b>はじめて記録した瞬間</b>：「はじめの一歩」（銅）。同時に複数取れたら1つずつ出ます。</figcaption>
+      <figcaption><b>はじめて記録した瞬間（画面例）</b>：銅の「はじめの一歩」。同時に複数取れたら1つずつ出ます。審査用デモでは獲得ずみですが、今日を記録すると「おかえりバッジ」のお祝いを見られます。（7枚目）</figcaption>
     </figure>
     <figure class="shot">
       <div class="frame">
@@ -314,82 +353,84 @@
         <span class="ring" data-n="2" style="left:44.6%;top:52.3%;width:9.8%;height:5.2%"></span>
         <span class="ring" data-n="3" style="left:70.2%;top:63.4%;width:18.6%;height:26.8%"></span>
       </div>
-      <figcaption><b>集めたバッジ</b>：押すともう一度大きく見られます（表示するだけで、記録は変えません）。</figcaption>
+      <figcaption><b>集めたバッジ</b>：獲得ずみのバッジは、押せばいつでも大きく表示して見返せます。</figcaption>
     </figure>
   </div>
   <div class="inline-points">
-    <span><b class="n">1</b>お祝いは獲得した瞬間だけ（開き直しても出ない）</span>
+    <span><b class="n">1</b>自動のお祝いは、獲得した瞬間の1回だけ（開き直しても出ない）</span>
     <span><b class="n">2</b>金・銀・銅はメダルの形と文字でも区別</span>
-    <span><b class="n">3</b>まだのバッジは「あと◯日」と進み具合を表示</span>
+    <span><b class="n">3</b>未獲得のバッジは「あと◯日」などと進み具合を表示</span>
   </div>
-  <div class="why"><b>工夫：</b>全22種。連続日数だけでなく、合計日数・合計時間でも取れるので、休んだ人も取り残されません。一度取ったバッジは無くなりません。</div>
-  <div class="ft"><span>画面は架空のデモデータです</span><span>5 / 18</span></div>
+  <div class="why"><b>工夫：</b>全22種。連続日数だけでなく、合計日数・合計時間でも取れるので、休んだ日があっても集め続けられます。一度取ったバッジは、休んでも無くなりません。</div>
+  <div class="ft"><span>画面は架空のデモデータです</span><span>5 / 19</span></div>
 </section>
 
 <!-- ================================================================ 6 -->
 <section class="slide">
-  <div class="kicker">体験 3 ・ 見える化</div>
+  <div class="kicker">体験 2 ・ 見える化</div>
   <h1>カレンダーで「できた日」が一目で分かる</h1>
+  <p class="lead">試し方：メニューの「カレンダー」から。印が少ないときは、月の名前の左にある「‹」で前の月へ。</p>
   <div class="main" style="grid-template-columns: 600px 1fr">
     <figure class="shot">
       <div class="frame">
         <img src="../images/b03-calendar-mother.png" alt="母のカレンダー（1か月）">
         <span class="ring bl" data-n="1" style="left:33.3%;top:35.8%;width:4.6%;height:5.6%"></span>
-        <span class="ring bl" data-n="2" style="left:46.3%;top:35.8%;width:4.6%;height:5.6%"></span>
-        <span class="ring bl" data-n="3" style="left:48.9%;top:60.7%;width:4.6%;height:5.6%"></span>
+        <span class="ring bl" data-n="2" style="left:21.4%;top:73%;width:4.6%;height:5.6%"></span>
+        <span class="ring bl" data-n="3" style="left:47.6%;top:60.6%;width:4.6%;height:5.6%"></span>
         <span class="ring" data-n="4" style="left:58.2%;top:45.1%;width:34%;height:7.9%"></span>
         <span class="ring bl" data-n="5" style="left:56%;top:67.2%;width:13.6%;height:13.8%"></span>
       </div>
     </figure>
     <div>
       <ol class="points">
-        <li><b class="n">1</b><div><b>👑</b> ウォーキングとトランポリンの両方ができた日</div></li>
-        <li><b class="n">2</b><div><b>🌱</b> 目標に届かなくても、少し積み重ねた日（ゼロ扱いしない）</div></li>
-        <li><b class="n">3</b><div><b>🌿</b> 体調を優先して軽めにした日</div></li>
-        <li><b class="n">4</b><div>休んだ日は<b>何も出さない</b>（責める印は作らない）</div></li>
-        <li><b class="n">5</b><div><b>今日</b>。日付を押すと、その日の記録を見たり書いたりできる</div></li>
+        <li><b class="n">1</b><div><b>👑</b> ウォーキングとトランポリンの両方が目標に届いた日</div></li>
+        <li><b class="n">2</b><div><b>🌱</b> 少し運動したが、どの運動も目標に届かなかった日<span class="nw">（未達成としてゼロ扱いしない）</span></div></li>
+        <li><b class="n">3</b><div><b>🌿</b> おやすみを選び、運動を記録しなかった日<span class="nw">（続けている日に数える）</span></div></li>
+        <li><b class="n">4</b><div>記録のない日は<b>何も出さない</b>（責める印は作らない）</div></li>
+        <li><b class="n">5</b><div><b>緑の枠</b>が「今日」。日付を押すと、その日の記録を見たり書いたりできる</div></li>
       </ol>
-      <div class="why"><b>工夫：</b>色だけに頼らず、絵文字と文字で示します（🚶 ウォーキング・⭐ トランポリン・🏋️ ダンベルトレーニング・🌿 軽めの日・🍰 甘いもの）。見出しは日曜始まりで、集計の「週」は月曜始まりのまま。となりには、開発者の私が自分で使うカレンダーが並びます（15枚目）。</div>
+      <div class="why"><b>工夫：</b>いつ・どの運動をしたかがカレンダーだけで一目で分かるよう、記録の種類ごとの絵文字で表示しています。（<span class="nw">🚶 ウォーキング</span>・<span class="nw">⭐ トランポリン</span>・<span class="nw">🏋️ ダンベルトレーニング</span>・<span class="nw">🍰 甘いもの</span> など）</div>
     </div>
   </div>
-  <div class="ft"><span>画面は架空のデモデータです</span><span>6 / 18</span></div>
+  <div class="ft"><span>画面は架空のデモデータです</span><span>6 / 19</span></div>
 </section>
 
 <!-- ================================================================ 7 -->
 <section class="slide">
-  <div class="kicker">体験 4 ・ いちばん大事にしたこと</div>
+  <div class="kicker">体験 3 ・ いちばん大事にしたこと</div>
   <h1>休んでも、戻ってこられる</h1>
-  <p class="lead">試し方：カレンダーで 3日前を押して記録 → 今日の記録が「休み明け」になります。</p>
+  <p class="lead">試し方：審査用デモは「昨日・おととい」が記録なしで始まるので、開いてすぐのホームが休み明けの画面です。今日の運動を記録すると「おかえりバッジ」が取れ、<span class="nw">「おかえりボーナス +5pt」</span>が運動のポイントとは別に知らされます。やり直すときは、上の帯の「架空のデータに戻す」から。</p>
   <div class="two">
     <figure class="shot">
       <div class="frame">
-        <img src="../images/a10b-comeback-badge.png" alt="おかえりバッジ">
-        <span class="ring" data-n="1" style="left:30.6%;top:18%;width:37.8%;height:64%"></span>
+        <img src="../images/d07-demo-comeback-badge.png" alt="審査用デモで今日の運動を記録した瞬間に出る「おかえりバッジ」のお祝い">
+        <span class="ring" data-n="1" style="left:30.3%;top:17.4%;width:38.4%;height:65.1%"></span>
       </div>
-      <figcaption><b>戻ってきた日</b>：「おかえりバッジ」。休み明けボーナス +5pt も付きます。</figcaption>
+      <figcaption><b>今日を記録した瞬間</b>：「おかえりバッジ」のお祝い。審査用デモは、このバッジがまだ取れていない状態から始まります。</figcaption>
     </figure>
     <figure class="shot">
       <div class="frame">
-        <img src="../images/a11-home-comeback.png" alt="休み明けのホーム">
-        <span class="ring" data-n="2" style="left:9%;top:20.8%;width:81%;height:12.2%"></span>
-        <span class="ring" data-n="3" style="left:64.6%;top:94.3%;width:25.8%;height:5.4%"></span>
+        <img src="../images/d08-demo-home-return-bonus.png" alt="お祝いを閉じたあとのホーム（迎える言葉と、おかえりボーナス +5pt の知らせ）">
+        <span class="ring" data-n="2" style="left:8.6%;top:43.4%;width:81.7%;height:13.3%"></span>
+        <span class="ring bl" data-n="3" style="left:8.6%;top:57.2%;width:81.7%;height:13.3%"></span>
       </div>
-      <figcaption><b>ホーム</b>：「3日ぶりです。ここからまた積み重ねていきましょう」</figcaption>
+      <figcaption><b>閉じたあとのホーム</b>：休み明けを迎える言葉と、<span class="nw">「おかえりボーナス +5pt」</span>の知らせ。この知らせは、その日のあいだホームに残ります。</figcaption>
     </figure>
   </div>
   <div class="inline-points">
-    <span><b class="n">1</b>休んだことではなく「戻ったこと」に点を付ける</span>
+    <span><b class="n">1</b>休んだことではなく「戻ったこと」をバッジで祝う</span>
     <span><b class="n">2</b>責めずに迎える言葉</span>
-    <span><b class="n">3</b>今日のポイントに休み明けの +5pt</span>
+    <span><b class="n">3</b>運動の +10pt とは別に、おかえりボーナス +5pt を知らせる</span>
   </div>
-  <div class="why"><b>なぜ：</b>続かない原因は意欲より「一度休むと戻りにくいこと」だと考えたため。休んでもポイントは減らず、連続が途切れても「0日」ではなく「今日から」と表示します。「失敗」「サボり」などの言葉はアプリ全体で使いません（自動テストで検査）。</div>
-  <div class="ft"><span>画面は架空のデモデータです</span><span>7 / 18</span></div>
+  <div class="why"><b>なぜ：</b>母の様子から、続かない原因は意欲より「一度休むと戻りにくいこと」だと考えたため。休んでもポイントは減らず、連続が途切れても「0日」ではなく「今日から」と表示します。「失敗」「サボり」などの言葉はアプリ全体で使いません。（自動テストで検査）</div>
+  <div class="ft"><span>画面は架空のデモデータです</span><span>7 / 19</span></div>
 </section>
 
 <!-- ================================================================ 8 -->
 <section class="slide">
-  <div class="kicker">体験 5 ・ 続けたくなる仕掛け</div>
-  <h1>登山チャレンジ：ためたポイントで実在の山を登る</h1>
+  <div class="kicker">体験 4 ・ 続けたくなる仕掛け</div>
+  <h1>登山チャレンジ：貯めたポイントで実在の山を登る</h1>
+  <p class="lead">試し方：メニューの「登山」を開き、「六甲山」のカードを押すと、この画面です。</p>
   <div class="main">
     <figure class="shot">
       <img src="../images/b08-mountain.png" alt="六甲山の詳細">
@@ -400,20 +441,20 @@
     </figure>
     <div>
       <ol class="points">
-        <li><b class="n">1</b><div><b>アバター</b>が今の高さに立つ（8人から選べる）</div></li>
+        <li><b class="n">1</b><div><b>アバター</b>が今の高さに立つ（8種類から好きなものを選べる）</div></li>
         <li><b class="n">2</b><div>つづら折りの道の<b>チェックポイント</b></div></li>
         <li><b class="n">3</b><div>「山頂まで <b>あと21m</b>」と具体的に</div></li>
-        <li><b class="n">4</b><div>休んだ日は「<b>山はここで待っています</b>。いつでも続きから」</div></li>
+        <li><b class="n">4</b><div>休んだ日は「<b>山はここで待っています</b>。いつでも続きから」と、責めずに<span class="nw">声をかける</span></div></li>
       </ol>
-      <div class="why"><b>1pt＝1m。</b>六甲山 931m → 雲取山 2,017m → 富士山 3,776m（実在の標高）。<br><b>本人が決めた条件：</b>ごほうびと交換しても山を下りない／始める前のポイントでは登らない。</div>
+      <div class="why"><b>工夫：</b>登山を開始した日以降に貯めたポイントを、<span class="nw">1pt＝1m</span> で数えます。<span class="nw">六甲山 931m</span> → <span class="nw">雲取山 2,017m</span> → <span class="nw">富士山 3,776m</span> と実在の標高に合わせ、日々の積み重ねを直感的に感じられるようにしました。ごほうびを受け取っても山を下りません。（11枚目）</div>
     </div>
   </div>
-  <div class="ft"><span>画面は架空のデモデータです</span><span>8 / 18</span></div>
+  <div class="ft"><span>画面は架空のデモデータです</span><span>8 / 19</span></div>
 </section>
 
 <!-- ================================================================ 9 -->
 <section class="slide">
-  <div class="kicker">体験 5 ・ 登頂</div>
+  <div class="kicker">体験 4 ・ 登頂</div>
   <h1>山頂を越えた日は「登頂」を知らせ、次の山が開く</h1>
   <div class="main">
     <figure class="shot">
@@ -424,33 +465,33 @@
     <div>
       <ol class="points">
         <li><b class="n">1</b><div>「<b>六甲山 登頂！</b>」と、次の山（雲取山）が開いたこと</div></li>
-        <li><b class="n">2</b><div>今日の記録で登った高さ（この例は <b>+25m</b>）</div></li>
+        <li><b class="n">2</b><div>今日の記録で登った高さ<span class="nw">（この例は <b>+25m</b>）</span></div></li>
       </ol>
       <figure class="shot" style="margin-top:16px;width:300px">
         <img src="../images/b14-home-summit-card.png" alt="ホームの登山カード">
-        <figcaption>ホームのカードでも知らせます（登山の画面を開かなくても気づける）。</figcaption>
+        <figcaption>ホームのカードでも知らせます。（登山の画面を開かなくても気づける）</figcaption>
       </figure>
-      <div class="why"><b>工夫：</b>登った高さは保存せず、記録から毎回計算します。お祝いも保存しないので、翌日には自然に消えます。</div>
+      <div class="why"><b>備考：</b>登頂に必要な高さを超えた分は、次の山へ引き継がれます。審査用デモは<span class="nw">山頂の少し手前</span>から始まり、記録によってはその場で<span class="nw">登頂を見られます。</span></div>
     </div>
   </div>
-  <div class="ft"><span>画面は架空のデモデータです</span><span>9 / 18</span></div>
+  <div class="ft"><span>画面は架空のデモデータです</span><span>9 / 19</span></div>
 </section>
 
 <!-- ================================================================ 10 -->
 <section class="slide">
   <div class="kicker">機能紹介 ・ 登山</div>
-  <h1>挑戦する山と、いっしょに登るアバターをえらぶ</h1>
+  <h1>挑戦する山と、一緒に登るアバターを選ぶ</h1>
   <div class="two">
     <figure class="shot">
       <img src="../images/b07-climb-list.png" alt="挑戦する山をえらぶ画面">
-      <figcaption><b>山をえらぶ</b>：前の山を登りきると、次の山が開きます。3つの山ぜんたいの進み具合も見られます。</figcaption>
+      <figcaption><b>山を選ぶ</b>：前の山を登りきると、次の山が開きます。3つの山全体の<span class="nw">進み具合も見られます。</span></figcaption>
     </figure>
     <figure class="shot">
       <img src="../images/b09-avatar.png" alt="アバターをえらぶ画面">
-      <figcaption><b>アバター</b>：男性4人・女性4人。いつでも変えられ、変えても高さやポイントは変わりません。</figcaption>
+      <figcaption><b>アバター</b>：男性4人・女性4人。いつでも変えられ、変えても高さや<span class="nw">ポイントは変わりません。</span></figcaption>
     </figure>
   </div>
-  <div class="ft"><span>画面は架空のデモデータです</span><span>10 / 18</span></div>
+  <div class="ft"><span>画面は架空のデモデータです</span><span>10 / 19</span></div>
 </section>
 
 <!-- ================================================================ 11 -->
@@ -467,15 +508,15 @@
     </figure>
     <div>
       <ol class="points">
-        <li><b class="n">1</b><div><b>ためたポイント</b>（ごほうびに届くと知らせる）</div></li>
-        <li><b class="n">2</b><div>受け取ったら「<b>受け取りました</b>」。ポイントは減らず、何度でも目標にできる</div></li>
+        <li><b class="n">1</b><div>貯めた<b>ポイントの合計</b>（ごほうびに届くと知らせる）</div></li>
+        <li><b class="n">2</b><div>ごほうびを受け取ったら「<b>受け取りました</b>」。ポイントは減らず、何度でも目標に設定できる</div></li>
         <li><b class="n">3</b><div><b>バッジ 22種</b>の集まり具合</div></li>
-        <li><b class="n">4</b><div>獲得ずみのバッジは<b>押すと大きく</b>見られる</div></li>
+        <li><b class="n">4</b><div>獲得ずみのバッジを押すと<b>大きく表示</b>される</div></li>
       </ol>
-      <div class="why"><b>工夫：</b>ごほうびは「追加・変える・消す」で自由に。ポイントは「使うと減るお金」ではなく「積み重ねの量」として扱います。</div>
+      <div class="why"><b>工夫：</b>ごほうびは「追加・変える・消す」で、内容や必要なポイントまで自由に変更できます。ポイントは「使うと減るお金」ではなく「積み重ねの量」として扱います。</div>
     </div>
   </div>
-  <div class="ft"><span>画面は架空のデモデータです</span><span>11 / 18</span></div>
+  <div class="ft"><span>画面は架空のデモデータです</span><span>11 / 19</span></div>
 </section>
 
 <!-- ================================================================ 12 -->
@@ -492,19 +533,20 @@
     <div>
       <ol class="points">
         <li><b class="n">1</b><div><b>今月できたこと</b>：目標に届いた日・記録した日・積み重ねた時間・バッジ</div></li>
-        <li><b class="n">2</b><div>先週と比べた<b>前向きな一言</b>（減ったことは責めない）</div></li>
+        <li><b class="n">2</b><div>先週と比べた<b>前向きな一言</b>（減ったとしても責めない）</div></li>
         <li><b class="n">3</b><div><b>いま続けて</b>：連続が途切れても「0日」ではなく「今日から」</div></li>
       </ol>
-      <div class="why"><b>工夫：</b>週の報告文をコピーできますが、体重・体調・メモは入りません。体重は任意で、2回以上はかるとグラフが出ます（体重だけで評価しない）。</div>
+      <div class="why"><b>工夫：</b>週の報告文をコピーできますが、<span class="nw">体重・体調・メモ</span>は含まれません。<span class="nw">体重の入力は任意で、</span>2回以上記録すると<span class="nw">グラフが表示されます。</span><span class="nw">体重だけで評価しない設計です。</span></div>
     </div>
   </div>
-  <div class="ft"><span>画面は架空のデモデータです</span><span>12 / 18</span></div>
+  <div class="ft"><span>画面は架空のデモデータです</span><span>12 / 19</span></div>
 </section>
 
 <!-- ================================================================ 13 -->
 <section class="slide">
   <div class="kicker">機能紹介 ・ 運動をきめる</div>
-  <h1>続けられる形を、本人が決められる</h1>
+  <h1>続けられる形を、母が自分で決められる</h1>
+  <p class="lead">試し方：ホームの運動の一覧のすぐ下にある「運動を追加・変更する」を押すと、この画面です。</p>
   <div class="main">
     <figure class="shot">
       <img src="../images/b10-activities.png" alt="運動をきめる">
@@ -520,10 +562,10 @@
         <li><b class="n">3</b><div><b>1日の目標の時間</b>（分）</div></li>
         <li><b class="n">4</b><div>「<b>追加する</b>」でホームに並ぶ</div></li>
       </ol>
-      <div class="why"><b>きっかけ：</b>運動の種類が固定だった頃、母から、ダンベルトレーニングも加えたいと言われたこと（申告）。追加で終わらせず、本人が決められるようにしました。<br><b>工夫：</b>目標を変えても過去の日の判定とポイントは動きません（その日の目標を記録に控えるため）。消しても記録は残ります。</div>
+      <div class="why"><b>きっかけ：</b>運動の種類が固定だった頃、母から、ダンベルトレーニングも加えたいと<span class="nw">言われたこと。</span>追加で終わらせず、<span class="nw">母が自分で決められる</span>ようにしました。<br><b>工夫：</b>運動を消しても記録は残ります。目標を変えても、過去の日の判定とポイントは動きません。（その日の目標を記録に控えるため）</div>
     </div>
   </div>
-  <div class="ft"><span>画面は架空のデモデータです</span><span>13 / 18</span></div>
+  <div class="ft"><span>画面は架空のデモデータです</span><span>13 / 19</span></div>
 </section>
 
 <!-- ================================================================ 14 -->
@@ -541,12 +583,12 @@
       <ol class="points">
         <li><b class="n">1</b><div><b>甘いもの</b>：週2回までなら週末に +20pt。食べた日も責めない</div></li>
         <li><b class="n">2</b><div><b>今日の体調</b>：5段階から選ぶ</div></li>
-        <li><b class="n">3</b><div><b>痛み・違和感</b>：「ある」日は運動をすすめない</div></li>
+        <li><b class="n">3</b><div><b>痛み・違和感</b>：「ある」日は<span class="nw">運動をすすめない</span></div></li>
       </ol>
-      <div class="why"><b>配慮：</b>不調・痛みの日は「今日は無理せず休みましょう」「痛みが続く場合は医療機関へ相談してください」と表示します。医学的な判断はしません。ほかに「今日は軽めに」・体重（任意）・メモなど。過去の日を開くと、見出しは「この日の体調」のように、その日に合わせた言い方になります。</div>
+      <div class="why"><b>配慮：</b>不調・痛みの日は「今日は無理せず休みましょう」「痛みが続く場合は医療機関へ相談してください」と表示します。ほかに<span class="nw">「今日はおやすみ」</span>（運動を休む日）・<span class="nw">体重（任意）</span>・メモなど。過去の日を開くと、見出しは<span class="nw">「この日の体調」</span>のように、その日に合わせた<span class="nw">言い方になります。</span></div>
     </div>
   </div>
-  <div class="ft"><span>画面は架空のデモデータです</span><span>14 / 18</span></div>
+  <div class="ft"><span>画面は架空のデモデータです</span><span>14 / 19</span></div>
 </section>
 
 <!-- ================================================================ 15 -->
@@ -556,15 +598,15 @@
   <div class="two">
     <figure class="shot">
       <img class="tall" src="../images/b03-calendar-mother.png" alt="母のカレンダー">
-      <figcaption><b>母の運動習慣を支えるためのカレンダー</b>：ポイント・バッジ・ごほうび・登山は、ここの記録だけで決まります。</figcaption>
+      <figcaption><b>母の運動習慣を支えるためのカレンダー</b>：ポイント・バッジ・ごほうび・登山は、<span class="nw">ここの記録だけで決まります。</span></figcaption>
     </figure>
     <figure class="shot">
       <img class="tall" src="../images/b03-calendar-son.png" alt="開発者（息子）のカレンダー">
       <figcaption><b>開発者自身も使い、改善点を見つけるためのカレンダー</b>：腕立て伏せ・腹筋・握力トレーニングの回数（💪）と作業時間（8H）の4項目。</figcaption>
     </figure>
   </div>
-  <div class="why"><b>なぜ（本人の説明）：</b>指示や一時的な動作確認だけでは気づきにくい使いにくさを、自分も日々使う利用者の立場で見つけ、改善を続けるため。項目は自分の生活習慣に合わせました。<b>決めた範囲：</b>母の達成状況が私の記録で変わらないよう、記録を完全に分け、2人目はポイント・バッジ・ごほうび・登山・達成の判定に入りません。母の使いやすさは母の声で確かめ、自分の利用とは分けて扱います。</div>
-  <div class="ft"><span>画面は架空のデモデータです</span><span>15 / 18</span></div>
+  <div class="why"><b>なぜ：</b>指示や一時的な動作確認だけでは気づきにくい使いにくさを、自分も利用者として使う中で見つけ、改善を続けるため。記録項目は、私自身の運動内容や作業に合わせました。<br><b>工夫：</b>母の達成状況が私の記録で変わらないよう、記録を分けて保存し、私のカレンダーはポイント・バッジ・ごほうび・登山・達成の判定に入りません。</div>
+  <div class="ft"><span>画面は架空のデモデータです</span><span>15 / 19</span></div>
 </section>
 
 <!-- ================================================================ 16 -->
@@ -578,31 +620,34 @@
         <span class="ring" data-n="1" style="left:26.4%;top:16.6%;width:46%;height:23.4%"></span>
         <span class="ring" data-n="2" style="left:26.4%;top:82%;width:46%;height:18%"></span>
       </div>
-      <figcaption>① いまの記録　② バックアップ（記録を書き出す／書き出した記録を読み込む）。下には「すべての記録を消す」もあります。</figcaption>
+      <figcaption class="legend">
+        <span class="row"><b class="n">1</b><span>いまの記録</span></span>
+        <span class="row"><b class="n">2</b><span>バックアップ：記録を書き出す／書き出した記録を読み込む。<br>下には「すべての記録を消す」もあります。</span></span>
+      </figcaption>
     </figure>
     <div class="flow">
       <div class="box"><b>利用者のブラウザ</b><br>記録・ポイント・バッジ・ごほうび・登山の開始日（IndexedDB）</div>
-      <div class="arrow">↕ 書き出し・読み込み（本人の操作）</div>
-      <div class="box"><b>控えファイル（JSON）</b><br>別の端末へ移すときに使う。暗号化はしていないので保管に注意</div>
-      <div class="box no">外部のサーバー・クラウド・分析ツール<br><b>→ 送信しない</b>（本番の通信許可は <code>connect-src 'none'</code>）</div>
-      <div class="why" style="margin-top:4px"><b>決めたこと：</b>家族と記録を共有する機能は、開発の初期にあえてやめました。共有は短期的には励みになりますが、長く続けるには「見られている」負担の方が大きくなると考えたためです。</div>
+      <div class="arrow">↕ 書き出し・読み込み（使う人の操作）</div>
+      <div class="box"><b>控えファイル（JSON）</b><br>別の端末へ移すときに使う</div>
+      <div class="box no">外部のサーバー・クラウド・分析ツール<br><b>→ 健康の記録は送信しない</b><br>（本番・デモとも CSP に <span class="nw"><code>connect-src 'none'</code></span> を設定）</div>
+      <div class="why" style="margin-top:4px"><b>備考：</b>端末の故障や破損に備えて、記録の控え（バックアップ）をいつでも書き出せるようにしました。控えを取っておけば、<span class="nw">積み重ねた記録</span>を別の端末へ引き継げます。</div>
     </div>
   </div>
-  <div class="ft"><span>画面は架空のデモデータです</span><span>16 / 18</span></div>
+  <div class="ft"><span>画面は架空のデモデータです</span><span>16 / 19</span></div>
 </section>
 
 <!-- ================================================================ 17 -->
 <section class="slide">
   <div class="kicker">作り方</div>
-  <h1>本人と AI（Claude Code）の役割分担</h1>
+  <h1>私と AI（Claude Code）の役割分担</h1>
   <div class="roles">
     <div class="role me">
-      <h3>本人（企画・判断・検証）</h3>
+      <h3>私（企画・判断・検証）</h3>
       <ul>
-        <li>母への聞き取りと、課題の仮説（続かない原因は「戻りにくさ」）</li>
-        <li>要件と仕様の決定、優先順位、やらないことの判断</li>
-        <li>実機での確認と、仕上がりの受け入れ。自分用のカレンダーで、私自身も利用者として使う</li>
-        <li>例：公開版でスクロールできなくなったときは、母の「動かないね」で気づき、原因を調べさせて直し、実機で確かめた</li>
+        <li>母への聞き取りと、課題の仮説</li>
+        <li>要件と仕様の決定、優先順位とやらないことの判断</li>
+        <li>実機での確認と、仕上がりの受け入れ</li>
+        <li>自分用のカレンダーで、私自身も利用者として使う</li>
       </ul>
     </div>
     <div class="role ai">
@@ -610,35 +655,41 @@
       <ul>
         <li>設計案の提示、コードとテストの実装</li>
         <li>ブラウザでの動作確認、技術的な記録の作成</li>
-        <li>判断の経緯は、開発用の非公開の記録に日付つきで残している</li>
       </ul>
     </div>
   </div>
-  <div class="decisions">
-    <div><b>ポイントは足し算しない</b>記録から「その日にあるべきポイント」を毎回計算。何度直しても二重に増えない。</div>
-    <div><b>登山の高さは保存しない</b>始めた日以降のポイントから計算。ごほうびで下りず、過去のポイントで一気に登らない。</div>
-    <div><b>記録を書き換えない更新</b>データの形を6回変えたが、既存の記録は1件も書き換えていない（自動テストで確認）。</div>
-  </div>
-  <div class="ft"><span>健康チャレンジ ｜ 画面で見るガイド</span><span>17 / 18</span></div>
+  <div class="example"><b>例：</b>「登山」の入口のボタンの独立。<br>AI はメニューボタンが6つになると窮屈になるとして見送っていたが、私はそこまで窮屈にならないと判断した。<br>「ボタンの文字が切れないかを必ず確かめる」ことを条件にメニューボタンとして独立させ、AI が実装と確認を担った。</div>
+  <p class="note">※ 考えの壁打ちと、Claude Code への依頼文づくりには ChatGPT も使いました。</p>
+  <div class="ft"><span>健康チャレンジ ｜ 画面で見るガイド</span><span>17 / 19</span></div>
 </section>
 
 <!-- ================================================================ 18 -->
 <section class="slide">
   <div class="kicker">ソースコードを見る方へ</div>
-  <h1>全部読まなくて大丈夫です。見どころはここ</h1>
+  <h1>守ると決めたルールと、確かめられるファイル</h1>
+  <p class="lead">コードは AI が書き、何を守るかは私が決めました。ルールごとに、エンジニアの方が確かめられる場所を並べています。<br>コード：<a href="https://github.com/haiyouyin-misty/kenko-challenge">github.com/haiyouyin-misty/kenko-challenge</a></p>
   <table>
-    <tr><th style="width:42%">ファイル</th><th>確認できること</th></tr>
-    <tr><td><code>src/domain/points.ts</code></td><td>ポイントを記録から導出する仕組み（<code>buildExpectedTransactions</code> / <code>reconcileTransactions</code>）、休み明けボーナス</td></tr>
-    <tr><td><code>src/data/localRepository.ts</code></td><td>保存のたびに差分だけを反映する流れ、控えの書き出し・読み込み、すべて消す</td></tr>
-    <tr><td><code>src/data/db.ts</code></td><td>IndexedDB の v1→v7 の移行（既存の記録を書き換えない）</td></tr>
-    <tr><td><code>src/domain/climb.ts</code></td><td>登った高さを保存せずに計算する登山</td></tr>
-    <tr><td><code>src/domain/gamification.ts</code></td><td>休み明けの声かけ、連続が途切れても「今日から」</td></tr>
-    <tr><td><code>src/ui/components/ActivityInput.tsx</code></td><td>目標に合わせた時間のボタン、同じボタンで取り消し</td></tr>
-    <tr><td><code>src/domain/points.test.ts</code> ほか</td><td>「何度直してもポイントが増えない」「移行で記録が変わらない」「2人の記録が混ざらない」などの自動テスト</td></tr>
-    <tr><td><code>src/app/twoCalendars.test.tsx</code></td><td>2人目（開発者本人）の記録が、母の記録・ポイントと混ざらないこと</td></tr>
+    <tr><th style="width:56%">守ると決めたルール</th><th>確かめられるファイル</th></tr>
+    <tr><td>記録を繰り返し保存しても、ポイントは重複して付かない<span class="nw">（ポイントは記録から計算し直す）</span></td><td><code>src/domain/points.ts</code><br><code>src/domain/points.test.ts</code></td></tr>
+    <tr><td>アプリを更新しても、これまでの記録を書き換えない</td><td><code>src/data/db.ts</code><br><code>src/data/migrationV7.test.ts</code> ほか</td></tr>
+    <tr><td>休み明けは責めずに迎え、戻った日にボーナスを付ける</td><td><code>src/domain/gamification.ts</code><br><code>src/domain/points.ts</code></td></tr>
+    <tr><td>登った高さは保存せず、ポイントから計算する<span class="nw">（ごほうびを受け取っても下りない）</span></td><td><code>src/domain/climb.ts</code></td></tr>
+    <tr><td>2人の記録を混ぜない<span class="nw">（私の記録は母のポイント・バッジに入らない）</span></td><td><code>src/app/twoCalendars.test.tsx</code></td></tr>
+    <tr><td>記録は端末の中だけ。控えの書き出し・読み込みと、すべて消すができる</td><td><code>src/data/localRepository.ts</code></td></tr>
+    <tr><td>1回押すだけで記録し、同じボタンをもう一度押すと取り消せる</td><td><code>src/ui/components/ActivityInput.tsx</code></td></tr>
+    <tr><td>「失敗」「サボり」など、責める言葉を使わない</td><td><code>src/ui/tone.test.ts</code></td></tr>
   </table>
   <div class="why" style="margin-top:14px">このガイドの写真は、パソコンの中の確認用ページに<b>架空のデモデータ</b>を入れて撮影しました。母の記録は使っていません。</div>
-  <div class="ft"><span>健康チャレンジ ｜ 画面で見るガイド</span><span>18 / 18</span></div>
+  <div class="ft"><span>健康チャレンジ ｜ 画面で見るガイド</span><span>18 / 19</span></div>
+</section>
+
+<!-- ================================================================ 19 -->
+<section class="slide">
+  <div class="closing">
+    <p class="name">～健康チャレンジ～</p>
+    <p class="thanks">お忙しい中、最後までご覧いただき<br>ありがとうございました。</p>
+  </div>
+  <div class="ft"><span>健康チャレンジ ｜ 画面で見るガイド</span><span>19 / 19</span></div>
 </section>
 
 </body>

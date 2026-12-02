@@ -10,6 +10,10 @@
  *
  * ⚠️ この値は、女性版を足す **前** の絵から取った。
  * 男性 4 人の絵を意図して変えるときだけ書き換えること。
+ *
+ * 2026-12-01: ナチュラルとアクティブの髪を「帽子の下からのぞく短い髪」に変えた
+ * （ご本人の判断。「男性のアクティブが女性に見える」ため）。この 2 人の値だけを、
+ * 変えたあとの絵から取り直した。カジュアルとアウトドアの値は、足す前のまま。
  * ──────────────────────────────────────────────
  */
 
@@ -25,10 +29,10 @@ function fingerprint(markup: string): string {
   return createHash('sha256').update(markup).digest('hex').slice(0, 16)
 }
 
-/** 女性版を足す前に取った指紋 */
+/** 女性版を足す前に取った指紋（ナチュラルとアクティブは 2026-12-01 に髪を変えたあとの値） */
 const EXPECTED: Record<(typeof MALE_IDS)[number], { standing: string; walking: string; portrait: string }> = {
-  natural: { standing: '604eb4649f262173', walking: '6da799d17efbf0af', portrait: '8e9561513ff0f4dc' },
-  active: { standing: '1b6fe6a8b534a0b3', walking: '37f37e42d8775efe', portrait: 'c3dce6873f581842' },
+  natural: { standing: 'da0151277cf80c30', walking: 'f1e5d738583b8aa1', portrait: '9c43a4d68ef4ddf4' },
+  active: { standing: '80acff54974d57d6', walking: '7918dd33171a19c3', portrait: 'd230c61a7f32eece' },
   casual: { standing: '87682cbc4bebde43', walking: 'd4a1f5d999cda264', portrait: 'd6ff7107665a1928' },
   outdoor: { standing: '1866f21507381250', walking: '7f82b751d01d890b', portrait: 'f01e302cbd22722c' },
 }

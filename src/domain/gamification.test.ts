@@ -235,7 +235,7 @@ describe('おかえりの判定', () => {
     expect(detectComeback([], '2026-08-15', activities).isComeback).toBe(false)
   })
 
-  it('軽めモードの日も「続けた日」として数える', () => {
+  it('おやすみの日（以前の軽めモード）も「続けた日」として数える', () => {
     const light = makeDayRecord('2026-08-14', { isLightMode: true })
     expect(detectComeback([light], '2026-08-15', activities).isComeback).toBe(false)
   })

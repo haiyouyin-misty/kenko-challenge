@@ -22,6 +22,7 @@ import {
   isAchievementDay,
   isBothAchieved,
   isDumbbellAchieved,
+  isRestDay,
   isTrampolineAchieved,
   isWalkingAchieved,
 } from './achievement'
@@ -205,7 +206,11 @@ export interface ActivityTotals {
   dumbbellAchievedDays: number
   bothAchievedDays: number
   activeDays: number
-  lightModeDays: number
+  /**
+   * おやすみの日（本人がおやすみを選び、運動の記録が無い日）の数（2026-12-01）。
+   * カレンダーの 🌿 と同じ数え方（`isRestDay`）。以前は `lightModeDays`。
+   */
+  restDays: number
   totalWalkingMinutes: number
   totalTrampolineMinutes: number
   totalDumbbellMinutes: number
@@ -230,7 +235,7 @@ export function summarizeActivity(
       .length,
     bothAchievedDays: target.filter((record) => isBothAchieved(record, activities)).length,
     activeDays: target.filter((record) => hasAnyActivity(record, activities)).length,
-    lightModeDays: target.filter((record) => record.isLightMode).length,
+    restDays: target.filter((record) => isRestDay(record, activities)).length,
     totalWalkingMinutes: target.reduce(
       (sum, record) => sum + getMinutes(record, 'walking'),
       0,

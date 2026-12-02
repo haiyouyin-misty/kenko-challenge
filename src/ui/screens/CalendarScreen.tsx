@@ -9,7 +9,13 @@ import {
   startOfMonth,
   type BusinessDate,
 } from '@/domain/date'
-import { hasAnyActivity, isAchievementDay, isBothAchieved } from '@/domain/achievement'
+import {
+  countsTowardContinuity,
+  hasAnyActivity,
+  isAchievementDay,
+  isBothAchieved,
+  isRestDay,
+} from '@/domain/achievement'
 import { isActivityGoalAchieved } from '@/domain/activities'
 import { formatWorkHoursShort, formatWorkTimeLabel } from '@/domain/workTime'
 import {
@@ -58,7 +64,9 @@ function dayMarks(
      目に見える印のほうだけが取り残されていた。 */
   if (marks.length === 0 && hasAnyActivity(record, activities)) marks.push('🌱')
 
-  if (record.isLightMode) marks.push('🌿')
+  /* 🌿 は「本人が運動をせずにおやすみにした日」だけ（2026-12-01）。
+     おやすみを選んでいても運動を記録した日は、上の運動の印（🌱 など）だけを出す。 */
+  if (isRestDay(record, activities)) marks.push('🌿')
   if (record.ateSweets) marks.push('🍰')
   return marks.slice(0, 3)
 }
@@ -88,7 +96,7 @@ function marksLabel(
     if (!isAchievementDay(record, activities) && hasAnyActivity(record, activities)) {
       parts.push('少し運動')
     }
-    if (record.isLightMode) parts.push('コンディション調整日')
+    if (isRestDay(record, activities)) parts.push('おやすみの日')
     if (record.ateSweets) parts.push('甘いもの')
     if (parts.length === 0) parts.push('記録あり')
   }
@@ -137,11 +145,15 @@ export function CalendarScreen() {
   const monthEnd = endOfMonth(monthAnchor)
   const monthKey = getMonthKey(monthAnchor)
 
+  /* 「○月は X日 積み重ねました」。ホームの「今月」・レポートの「今月 積み重ねた日」と
+     同じ数え方（`countsTowardContinuity`：少しでも動いた日と、おやすみの日）にそろえた（2026-12-01）。
+     おやすみの日（🌿）は運動 0 分なので、動いた日だけを数えていると、
+     おやすみの日があるたびに画面ごとの日数が食い違うため。 */
   const activeDays = useMemo(
     () =>
       records.filter(
         (record) =>
-          getMonthKey(record.date) === monthKey && hasAnyActivity(record, activities),
+          getMonthKey(record.date) === monthKey && countsTowardContinuity(record, activities),
       ).length,
     [activities, records, monthKey],
   )
@@ -154,7 +166,7 @@ export function CalendarScreen() {
     [visibleActivities],
   )
 
-  /* 1 人目のマス。これまでの記録（運動・コンディション・甘いもの・作業時間）。 */
+  /* 1 人目のマス。これまでの記録（運動・おやすみ・甘いもの・作業時間）。 */
   const describeFirstPerson = useCallback(
     (date: BusinessDate): PersonDayCell => {
       const record = recordsByDate.get(date)
@@ -273,7 +285,7 @@ export function CalendarScreen() {
               <span aria-hidden="true">🌱</span> 少し積み重ねた日（目標まで届かなくても）
             </li>
             <li>
-              <span aria-hidden="true">🌿</span> コンディション調整日
+              <span aria-hidden="true">🌿</span> おやすみの日（運動を休むと本人が決めた日）
             </li>
             <li>
               <span aria-hidden="true">🍰</span> 甘いものを楽しんだ日

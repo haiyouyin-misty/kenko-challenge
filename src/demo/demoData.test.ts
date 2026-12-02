@@ -4,7 +4,8 @@
  * 守りたいこと:
  *   - 控えの読み込みと同じ検査（`validateBackup`）を通る形であること
  *   - 実在の人の記録に見えるもの（名前・メモ・体重・痛みの記入）を入れていないこと
- *   - いつ開いても「今日だけが空いている」こと（日付は開いた日から数える）
+ *   - いつ開いても「昨日・おとといと今日が空いている」こと（日付は開いた日から数える）
+ *   - 開いた時点では「おかえりバッジ」が未獲得で、今日を記録すると初めて取れること（2026-12-01 の夜）
  *   - 1 人目と 2 人目の記録を混ぜないこと
  */
 
@@ -23,6 +24,10 @@ import {
   DEMO_STRETCH_ID,
 } from './demoData'
 import { detectComeback } from '@/domain/gamification'
+import { countComebacks } from '@/domain/streak'
+import { evaluateBadges } from '@/domain/badges'
+import { buildExpectedTransactions } from '@/domain/points'
+import type { DayRecord } from '@/domain/types'
 
 const USER_ID = 'demo-user'
 const TIMESTAMP = '2026-11-27T03:00:00.000Z'
@@ -54,10 +59,72 @@ describe('審査用デモの架空データ', () => {
     const dates = backup.dayRecords.map((record) => record.date)
     expect(dates).not.toContain(today)
     expect(dates.every((date) => date < today && date >= addDays(today, -DEMO_DAYS))).toBe(true)
-    // 63 日のうち 15 日は休んだ日
-    expect(DEMO_RECORD_COUNT).toBe(48)
+    // 63 日のうち、記録しなかったのは昨日とおとといの 2 日だけ（2026-12-01 の夜から）
+    expect(DEMO_RECORD_COUNT).toBe(61)
     expect(backup.dayRecords).toHaveLength(DEMO_RECORD_COUNT)
     expect(new Set(dates).size).toBe(dates.length)
+  })
+
+  it('過去の休み明けは 0 回。開いた時点では、おかえりバッジはまだ取れていない', () => {
+    // 過去に休んだ日は「おやすみ（🌿）を選んで記録した日」にしてあるので、続けている日に数える
+    expect(countComebacks(backup.dayRecords, backup.activitySettings)).toBe(0)
+    const earned = evaluateBadges({
+      records: backup.dayRecords,
+      today,
+      goals: [],
+      activities: backup.activitySettings,
+    })
+    expect(earned).not.toContain('welcomeBack')
+    expect(earned).not.toContain('comebackThree')
+  })
+
+  it('どの曜日に開いても、今日ウォーキング 30分を記録すると、新しく取れるのはおかえりバッジ 1 つだけ。おかえりボーナス +5pt も付く', () => {
+    for (let shift = 0; shift < 7; shift += 1) {
+      const opened = addDays(today, shift)
+      const seeded = build(opened)
+      const activities = seeded.activitySettings
+      const latest = seeded.dayRecords.at(-1)
+      if (!latest) throw new Error('no records')
+      // 審査の方がホームで「ウォーキング 30分」を押した状態
+      const todayRecord: DayRecord = {
+        ...latest,
+        id: 'demo-day-today',
+        date: opened,
+        activityMinutes: Object.fromEntries(
+          Object.keys(latest.activityMinutes ?? {}).map((id) => [id, id === 'walking' ? 30 : 0]),
+        ),
+        walkingMinutes: 30,
+        trampolineMinutes: 0,
+        dumbbellMinutes: 0,
+        ateSweets: false,
+        isLightMode: false,
+      }
+      const before = new Set(
+        evaluateBadges({ records: seeded.dayRecords, today: opened, goals: [], activities }),
+      )
+      const after = evaluateBadges({
+        records: [...seeded.dayRecords, todayRecord],
+        today: opened,
+        goals: [],
+        activities,
+      })
+      expect(after.filter((badge) => !before.has(badge)), opened).toEqual(['welcomeBack'])
+
+      const transactions = buildExpectedTransactions(
+        [...seeded.dayRecords, todayRecord],
+        opened,
+        activities,
+      )
+      const todayRows = transactions.filter((row) => row.targetDate === opened)
+      expect(
+        todayRows.filter((row) => row.reason === 'returnBonus').map((row) => row.points),
+        opened,
+      ).toEqual([5])
+      expect(
+        todayRows.filter((row) => row.reason !== 'returnBonus').reduce((sum, row) => sum + row.points, 0),
+        opened,
+      ).toBe(10)
+    }
   })
 
   it('昨日とおとといは休み。開いた最初の画面で「おかえり」が出る', () => {

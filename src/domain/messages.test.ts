@@ -5,7 +5,7 @@ import {
   getCareAdvice,
   getComebackMessage,
   getGreeting,
-  getLightModeMessage,
+  getRestDayMessage,
   getSaveConfirmation,
   getTrampolineMessage,
   getWalkingMessage,
@@ -54,13 +54,19 @@ describe('運動の進捗メッセージ', () => {
   })
 })
 
-describe('コンディション調整日', () => {
-  it('動けた日は その分を認める', () => {
-    expect(getLightModeMessage(15)).toContain('15分 動けました')
+describe('おやすみの日の一言（2026-12-01。以前のコンディション調整日）', () => {
+  it('休むと決めたことを、そのまま認める', () => {
+    expect(getRestDayMessage()).toBe('今日はおやすみの日です。ゆっくり休みましょう')
   })
 
-  it('動けなかった日も体調を優先させる', () => {
-    expect(getLightModeMessage(0)).toBe('🌿 今日は体調を優先しましょう')
+  it('運動をすすめる言葉を入れない', () => {
+    for (const word of ['動', '分', '運動しましょう']) {
+      expect(getRestDayMessage()).not.toContain(word)
+    }
+  })
+
+  it('絵文字は文に入れない（表示する側が 🌿 を付けるので、2 つ並ばないように）', () => {
+    expect(getRestDayMessage()).not.toContain('🌿')
   })
 })
 
@@ -191,7 +197,17 @@ describe('今日のミッション', () => {
     }
   })
 
-  it('軽めモードの日は内容を変える', () => {
+  it('おやすみの日（運動の記録なし）は、運動のミッションを出さず「ゆっくり休む」にする', () => {
+    const missions = buildMissions(makeDayRecord('2026-08-03', { isLightMode: true }), true)
+    expect(missions).toHaveLength(2)
+    expect(missions[0]).toEqual({ id: 'rest', label: 'ゆっくり休む', done: true })
+    expect(missions[1].label).toBe('今日を記録する')
+    // 休むと決めた日に「動く」「〇分」を並べない
+    expect(missions.some((mission) => /動く|分/.test(mission.label))).toBe(false)
+    expect(isMissionComplete(missions)).toBe(true)
+  })
+
+  it('おやすみを選んだあとに少し動いた日は、これまでどおり軽い内容にする', () => {
     const missions = buildMissions(
       makeDayRecord('2026-08-03', { isLightMode: true, walkingMinutes: 10 }),
       false,
@@ -240,8 +256,7 @@ describe('文言全体に禁止表現が無いこと', () => {
     ...[0, 1, 2, 3].map(getSweetsMessage),
     ...Object.values(ERROR_MESSAGES),
     ...Object.values(SUCCESS_MESSAGES),
-    getLightModeMessage(0),
-    getLightModeMessage(15),
+    getRestDayMessage(),
   ]
 
   it('禁止された表現を含まない', () => {

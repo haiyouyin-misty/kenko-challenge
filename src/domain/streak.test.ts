@@ -49,7 +49,7 @@ describe('calculateStreak', () => {
     expect(calculateStreak(records, '2026-08-04')).toBe(2)
   })
 
-  it('コンディション調整日も連続に含まれる', () => {
+  it('おやすみの日（以前のコンディション調整日）も連続に含まれる', () => {
     const records = [
       makeDayRecord('2026-08-03', walked),
       makeDayRecord('2026-08-04', { isLightMode: true }),
@@ -58,7 +58,7 @@ describe('calculateStreak', () => {
     expect(calculateStreak(records, '2026-08-05')).toBe(3)
   })
 
-  it('0分で軽めモードでもない日は連続に含まれない', () => {
+  it('0分でおやすみでもない日は連続に含まれない', () => {
     const records = [
       makeDayRecord('2026-08-03', walked),
       makeDayRecord('2026-08-04', { memo: '記録だけ' }),
@@ -190,8 +190,18 @@ describe('summarizeActivity', () => {
     expect(totals.activeDays).toBe(4)
   })
 
-  it('コンディション調整日を数える', () => {
-    expect(totals.lightModeDays).toBe(1)
+  it('おやすみの日（運動の記録が無い日）を数える', () => {
+    expect(totals.restDays).toBe(1)
+  })
+
+  it('おやすみを選んでも運動した日は、おやすみの日に数えない（少しでも動いた日には数える）', () => {
+    const withMovedRestDay = [
+      ...records,
+      makeDayRecord('2026-08-08', { isLightMode: true, walkingMinutes: 10 }),
+    ]
+    const movedTotals = summarizeActivity(withMovedRestDay, '2026-08-03', '2026-08-09')
+    expect(movedTotals.restDays).toBe(1)
+    expect(movedTotals.activeDays).toBe(5)
   })
 
   it('合計時間を集計する', () => {

@@ -112,6 +112,7 @@ export function RecordScreen() {
   }, [])
 
   const care = getCareAdvice({ condition: draft.condition, hasPain: draft.hasPain })
+  const draftHasActivity = Object.values(draft.activityMinutes).some((minutes) => minutes > 0)
 
   const handleSubmit = async () => {
     let weight: number | null = null
@@ -278,7 +279,7 @@ export function RecordScreen() {
             </div>
           )}
 
-          {/* ── 軽めモード ── */}
+          {/* ── おやすみ（2026-12-01。以前の「軽めに」。保存の形は同じ isLightMode） ── */}
           <Card className="mb-4">
             <SectionTitle>{dayWord}のすごし方</SectionTitle>
             <div className="flex gap-2">
@@ -292,12 +293,19 @@ export function RecordScreen() {
                 selected={draft.isLightMode}
                 onClick={() => update('isLightMode', true)}
               >
-                <span aria-hidden="true">🌿</span> {dayWord}は軽めに
+                <span aria-hidden="true">🌿</span> {dayWord}はおやすみ
               </ChoiceChip>
             </div>
             <p className="mt-2 text-base text-ink-500">
-              軽めの日も、続けている日として記録されます
+              運動を休む日です。おやすみの日も、続けている日として数えます
             </p>
+            {/* おやすみを選んでも運動を記録した日は、カレンダーに 🌿 が付かない（isRestDay）。
+                理由が分からないままにしないよう、そのときだけ一言添える。 */}
+            {draft.isLightMode && draftHasActivity && (
+              <p className="mt-1 text-base text-ink-500">
+                運動を記録した日は、カレンダーにはおやすみの印（🌿）ではなく、運動の印が付きます
+              </p>
+            )}
           </Card>
 
           {/* ── 体重（任意） ── */}

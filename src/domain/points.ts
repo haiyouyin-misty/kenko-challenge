@@ -409,3 +409,42 @@ export function getPointsInRange(
     transactions.filter((item) => item.targetDate >= from && item.targetDate <= to),
   )
 }
+
+/* ==========================================================================
+   おかえりボーナスを、運動のポイントと分けて伝える（2026-12-01）
+   ========================================================================== */
+
+/**
+ * 保存で新しく付いたポイントを「おかえりボーナス」とそれ以外に分ける。
+ *
+ * ── なぜ分けるか（2026-12-01 ご本人の指示）──────────────
+ * 休み明けの日に運動を記録すると、運動の +10pt とおかえりボーナスの +5pt が
+ * 合わさって「+15pt」と出ていた。これでは、戻ってきたこと自体に点が付いたことが
+ * 伝わりにくい。おかえりボーナスは、運動のポイントとは別に知らせる。
+ *
+ * **見せ方を分けるだけ**。ポイントの付け方・合計（今日のポイント・ためたポイント）は変えない。
+ * ──────────────────────────────────────────────
+ */
+export function splitEarnedPoints(
+  earned: readonly Pick<PointTransaction, 'points' | 'reason'>[],
+): { regular: number; returnBonus: number } {
+  return {
+    regular: sumPoints(earned.filter((item) => item.reason !== 'returnBonus')),
+    returnBonus: sumPoints(earned.filter((item) => item.reason === 'returnBonus')),
+  }
+}
+
+/**
+ * その日に付いている「おかえりボーナス」のポイント（無ければ 0）。
+ *
+ * ホームの知らせに使う。記録から導出された transaction を **読むだけ** で、何も保存しない。
+ * 記録を消してボーナスの条件から外れれば、reconcile でボーナスが消え、知らせも消える。
+ */
+export function getReturnBonusPointsForDate(
+  transactions: readonly Pick<PointTransaction, 'points' | 'targetDate' | 'reason'>[],
+  date: BusinessDate,
+): number {
+  return sumPoints(
+    transactions.filter((item) => item.targetDate === date && item.reason === 'returnBonus'),
+  )
+}
