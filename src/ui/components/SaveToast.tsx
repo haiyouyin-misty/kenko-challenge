@@ -3,20 +3,38 @@ import { useAppData } from '../state/appData'
 
 const AUTO_DISMISS_MS = 3200
 
+interface SaveToastProps {
+  /**
+   * バッジのお祝いを閉じ終えた保存の番号（`feedback.id`）。`App.tsx` の `SaveNotices` が渡す。
+   *
+   * 新しくバッジを取った保存では、お祝いを閉じ終えるまで **出さず、数え始めもしない**（2026-12-02）。
+   * 以前は同時に出していたので、この知らせはお祝いの後ろで数えて消え、
+   * お祝いの文を読んでから閉じると、もう見えなかった（`docs/VERIFICATION_TRAPS.md` 罠 15）。
+   */
+  celebratedFeedbackId: number | null
+}
+
 /**
  * 保存できたことを伝える控えめな通知。
  * 過度な演出はしない。画面下ナビの上に重ならない位置に出す。
  */
-export function SaveToast() {
+export function SaveToast({ celebratedFeedbackId }: SaveToastProps) {
   const { feedback, dismissFeedback } = useAppData()
 
+  /* 新しいバッジが付いた保存は、お祝いを閉じ終えるまで待つ。
+     バッジの付かない保存（取り消し・保存できなかった知らせなど）は、これまでどおりすぐ出す */
+  const waitingForCelebration =
+    feedback !== null &&
+    feedback.newBadges.length > 0 &&
+    feedback.id !== celebratedFeedbackId
+
   useEffect(() => {
-    if (!feedback) return
+    if (!feedback || waitingForCelebration) return
     const timer = window.setTimeout(dismissFeedback, AUTO_DISMISS_MS)
     return () => window.clearTimeout(timer)
-  }, [feedback, dismissFeedback])
+  }, [feedback, waitingForCelebration, dismissFeedback])
 
-  if (!feedback) return null
+  if (!feedback || waitingForCelebration) return null
 
   const returnBonusPoints = feedback.returnBonusPoints ?? 0
 

@@ -41,6 +41,16 @@ async function completeOnboarding(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByText(/テスト太郎さん/)
 }
 
+/** 出ているバッジのお祝いを、すべて閉じる */
+async function closeCelebrations(user: ReturnType<typeof userEvent.setup>) {
+  for (let count = 0; count < 20; count += 1) {
+    const button = screen.queryByRole('button', { name: 'やった！' })
+    if (!button) return
+    await user.click(button)
+  }
+  throw new Error('お祝いが閉じきれませんでした')
+}
+
 describe('初回セットアップ', () => {
   it('名前を入れてホームまで進める', async () => {
     const user = userEvent.setup()
@@ -672,6 +682,11 @@ describe('続けたくなる仕掛け', () => {
 
     await user.click(screen.getByRole('button', { name: 'ウォーキング 30分' }))
 
+    /* はじめての記録なので、バッジのお祝いが先に出る。
+       ひとことは保存の知らせの中にあり、お祝いを閉じてから出る（2026-12-02） */
+    await screen.findByRole('dialog')
+    await closeCelebrations(user)
+
     expect(await screen.findByText(/今日の目標を達成しました/)).toBeInTheDocument()
   })
 
@@ -681,6 +696,11 @@ describe('続けたくなる仕掛け', () => {
     await completeOnboarding(user)
 
     await user.click(screen.getByRole('button', { name: 'ウォーキング 10分' }))
+
+    /* 10 分でも、はじめての記録なので「はじめの一歩」のお祝いが先に出る。
+       ひとことは、お祝いを閉じてから出る（2026-12-02） */
+    await screen.findByRole('dialog')
+    await closeCelebrations(user)
 
     expect(await screen.findByText('今日は10分 積み重ねました')).toBeInTheDocument()
   })

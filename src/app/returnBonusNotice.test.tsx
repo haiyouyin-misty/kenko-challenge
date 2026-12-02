@@ -9,7 +9,9 @@
  * ── いまの形 ────────────────────────────────────
  *   - 保存のお知らせ: 「+10pt」と「おかえりボーナス +5pt」を別々に出す
  *   - ホーム: その日のあいだ「おかえりボーナス +5pt」の知らせが残る
- *     （保存のお知らせは数秒で消え、バッジのお祝いが重なると見えないため）
+ *     （保存のお知らせは数秒で消えるため）
+ *   - おかえりバッジのお祝いが出るときは、保存のお知らせはお祝いを閉じてから出る
+ *     （2026-12-02。同時に出すと、お知らせがお祝いの後ろで消えていた・`saveToastAfterCelebration.test.tsx`）
  *   - 合計（今日のポイント）は 15pt のまま。見せ方を分けるだけ
  *
  * 実際の IndexedDB 実装（テストでは fake-indexeddb）を通して、画面から操作して確かめる。
@@ -88,15 +90,21 @@ describe('おかえりボーナスを、運動のポイントと分けて知ら�
 
     await user.click(screen.getByRole('button', { name: 'ウォーキング 30分' }))
 
-    // おかえりバッジのお祝いも出る（今回の操作で初めて取れたため）
+    // おかえりバッジのお祝いが先に出る（今回の操作で初めて取れたため）
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('おかえりバッジ')).toBeInTheDocument()
 
+    // お祝いのあいだは、保存のお知らせはまだ出さない（2026-12-02。お祝いを閉じてから出す）
+    expect(screen.queryAllByText(BONUS_TEXT).filter(inToast)).toHaveLength(0)
+
+    await closeCelebrations(user)
+
     // 保存のお知らせ: +10pt と、おかえりボーナス +5pt を別々に出す。+15pt とは出さない
-    const matches = await screen.findAllByText(BONUS_TEXT)
-    const toastBonus = matches.filter(inToast)
-    expect(toastBonus).toHaveLength(1)
-    const toast = toastBonus[0].closest('[role="status"]') as HTMLElement
+    await waitFor(() => {
+      expect(screen.getAllByText(BONUS_TEXT).filter(inToast)).toHaveLength(1)
+    })
+    const matches = screen.getAllByText(BONUS_TEXT)
+    const toast = matches.filter(inToast)[0].closest('[role="status"]') as HTMLElement
     expect(within(toast).getByText('+10pt')).toBeInTheDocument()
     expect(within(toast).queryByText('+15pt')).not.toBeInTheDocument()
 
@@ -107,8 +115,6 @@ describe('おかえりボーナスを、運動のポイントと分けて知ら�
     // 合計は 15pt のまま（見せ方を分けるだけ）
     const pointsCard = screen.getByText('今日のポイント').closest('section') as HTMLElement
     expect(within(pointsCard).getByText('15pt')).toBeInTheDocument()
-
-    await closeCelebrations(user)
   })
 
   it('開き直しても（保存のお知らせが無くても）、その日のあいだはホームに知らせが残る', async () => {

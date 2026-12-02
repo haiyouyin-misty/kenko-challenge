@@ -273,9 +273,34 @@ function AppShell() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </ErrorBoundary>
-      <SaveToast />
+      <SaveNotices />
+    </>
+  )
+}
+
+/**
+ * 保存したあとの知らせ（保存の知らせと、バッジのお祝い）。
+ *
+ * ── 順番（2026-12-02・ご本人の判断「アプリを直す」） ──
+ * 新しくバッジを取った保存では、**お祝いを先に出し、すべて閉じてから**
+ * 保存の知らせ（「+10pt」「おかえりボーナス +5pt」）を出す。数え始めるのも閉じてから。
+ *
+ * 以前は 2 つを同時に出していた。知らせは保存したときから約 3 秒で消えるので、
+ * お祝いの文を読んでから閉じると、知らせはもう無かった
+ * （審査用デモで実測。お祝いのあいだは後ろで暗く見えるだけ・`docs/VERIFICATION_TRAPS.md` 罠 15）。
+ *
+ * バッジの付かない保存は、これまでどおり知らせがすぐ出る。
+ * 「お祝いを閉じ終えた」の印は画面の記憶（React state）だけで、**保存しない**。
+ */
+function SaveNotices() {
+  /** お祝いを閉じ終えた保存の番号（`feedback.id`） */
+  const [celebratedFeedbackId, setCelebratedFeedbackId] = useState<number | null>(null)
+
+  return (
+    <>
+      <SaveToast celebratedFeedbackId={celebratedFeedbackId} />
       {/* いま獲得したバッジのお祝い（複数あれば 1 つずつ順番に） */}
-      <BadgeCelebration />
+      <BadgeCelebration onFinished={setCelebratedFeedbackId} />
     </>
   )
 }
