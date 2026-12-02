@@ -7,9 +7,7 @@
 | すぐに見る | |
 |---|---|
 | **審査用デモ**（ログイン不要・架空のデータ入り） | [https://kenko-challenge-demo.pages.dev](https://kenko-challenge-demo.pages.dev) |
-| 約4分の体験手順（写真つき） | [docs/guide/quickstart.md](docs/guide/quickstart.md) |
 | 画面で見るガイド（スライド19枚・PDF） | [docs/guide/slides/kenko-challenge-guide.pdf](docs/guide/slides/kenko-challenge-guide.pdf) |
-| 詳しい操作マニュアル | [docs/guide/manual.md](docs/guide/manual.md) |
 
 | ホーム | カレンダー（2人分） | 登山チャレンジ |
 |---|---|---|
@@ -44,6 +42,8 @@
 | ![デモを開いたところ（パソコン）](docs/guide/images/d01-demo-first-open.png) | ![デモを開いたところ（スマートフォン）](docs/guide/images/d04-demo-first-open-phone.png) |
 
 まず「ウォーキング」の「30分」を押してみてください（休み明けの「おかえりバッジ」のお祝いが出て、目標の達成 +10pt とは別に「おかえりボーナス +5pt」が知らされます）。
+
+そのほかの試し方（「カレンダー」「登山」「運動をきめる」など）と、画面ごとの見どころは、[画面で見るガイド（スライド19枚・PDF）](docs/guide/slides/kenko-challenge-guide.pdf) にまとめています。
 
 - ログインは要りません。記録・編集・削除を自由に試せます。入れた記録は開き直しても残ります
 - 最初の状態に戻すときは、画面上の帯の「架空のデータに戻す」
@@ -169,7 +169,7 @@ src/
   demo/     審査用デモだけで使う入口・架空のデータ（本番用のビルドには入らない）
 scripts/    外部送信・秘密情報の自前検査（security-check / release-audit）
 reminder-worker/  メールで知らせる機能のサーバー（コードのみ。どこにも置いておらず、動いていない）
-docs/guide/       審査用の手順・マニュアル・スライド・画面写真
+docs/guide/       審査用のスライド（PDF とその元の HTML）・画面写真
 ```
 
 **品質**
