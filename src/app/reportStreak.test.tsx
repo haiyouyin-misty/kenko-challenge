@@ -82,8 +82,8 @@ describe('レポートの「いま続けて」', () => {
     // 3 日前だけ記録する（そのあとの 2 日と今日は記録なし＝連続は途切れている）
     go(`/record/${THREE_DAYS_AGO}`)
     await screen.findByRole('button', { name: 'この日を記録する' })
+    // 時間ボタンは押した瞬間に保存される（2026-12-03・ホームと同じ）。下のボタンは要らない
     await user.click(screen.getByRole('button', { name: 'ウォーキング 30分' }))
-    await user.click(screen.getByRole('button', { name: 'この日を記録する' }))
     await waitFor(async () => expect(await countDayRecords()).toBe(1))
     await closeCelebrations(user)
 

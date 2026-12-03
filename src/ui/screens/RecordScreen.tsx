@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { formatJapaneseDate, isValidBusinessDate } from '@/domain/date'
-import { CONDITION_OPTIONS, type ConditionLevel } from '@/domain/types'
+import { formatJapaneseDate, isValidBusinessDate, type BusinessDate } from '@/domain/date'
+import { CONDITION_OPTIONS, type ConditionLevel, type DayRecord } from '@/domain/types'
 import {
   buildActivityProgressMessage,
   getEffectiveTarget,
   normalizeActivityMinutes,
-  sanitizeMinutes,
 } from '@/domain/activities'
 import { getCareAdvice } from '@/domain/messages'
 import { FIRST_PERSON_ID } from '@/domain/person'
@@ -22,9 +21,14 @@ import {
 } from '../components/primitives'
 import { useAppData } from '../state/appData'
 
+/**
+ * 下の「今日を記録する」「この日を記録する」でまとめて保存する欄。
+ *
+ * ⚠️ 運動の分数は **ここに入れない**（2026-12-03）。
+ * 運動はホームと同じく、時間ボタン・「決定」を押した瞬間に保存する。
+ * ここに持たせると、下のボタンが **古い分数で上書き** してしまう。
+ */
 interface Draft {
-  /** 運動 id → 分数 */
-  activityMinutes: Record<string, number>
   ateSweets: boolean
   condition: ConditionLevel | null
   hasPain: boolean
@@ -35,7 +39,6 @@ interface Draft {
 }
 
 const EMPTY_DRAFT: Draft = {
-  activityMinutes: {},
   ateSweets: false,
   condition: null,
   hasPain: false,
@@ -43,6 +46,34 @@ const EMPTY_DRAFT: Draft = {
   memo: '',
   weightText: '',
   isLightMode: false,
+}
+
+/** 保存済みの記録から、下のボタンで保存する欄の初期値を作る */
+function draftFromRecord(record: DayRecord | null): Draft {
+  if (!record) return EMPTY_DRAFT
+  return {
+    ateSweets: record.ateSweets,
+    condition: record.condition,
+    hasPain: record.hasPain,
+    painNote: record.painNote,
+    memo: record.memo,
+    weightText: record.weight === null ? '' : String(record.weight),
+    isLightMode: record.isLightMode,
+  }
+}
+
+/**
+ * 書きかけの欄と、それが「どの日の・本人が手を入れたものか」。
+ *
+ * 運動を保存すると記録（existingRecord）が新しくなる。
+ * そのたびに記録から作り直すと、**まだ保存していない体調・メモなどが消える**。
+ * そこで、本人が 1 つでも手を入れた欄があれば作り直さない（`touched`）。
+ * 日付が変わったとき（別の日を開いたとき）だけは、その日の記録から作り直す。
+ */
+interface DraftState {
+  date: BusinessDate
+  touched: boolean
+  values: Draft
 }
 
 /**
@@ -55,6 +86,7 @@ export function RecordScreen() {
     records,
     saving,
     saveRecord,
+    saveActivityMinutes,
     visibleActivities,
     workMinutesByDate,
     saveWorkMinutes,
@@ -72,47 +104,53 @@ export function RecordScreen() {
   const dayWord = isToday ? '今日' : 'この日'
   const existingRecord = records.find((record) => record.date === targetDate) ?? null
 
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
+  const [draftState, setDraftState] = useState<DraftState>(() => ({
+    date: targetDate,
+    touched: false,
+    values: draftFromRecord(existingRecord),
+  }))
+  const draft = draftState.values
   const [weightError, setWeightError] = useState<string | null>(null)
 
   const memoId = useId()
   const weightId = useId()
   const painNoteId = useId()
 
-  // 既存の記録を読み込む
+  /* 保存済みの記録を読み込む。
+     - 別の日を開いた → その日の記録から作り直す
+     - 同じ日で、本人がまだ何も書いていない → 記録に合わせる（読み込みが遅れた場合など）
+     - 同じ日で、本人が書きかけ → **作り直さない**（運動を保存しても書きかけが消えない） */
   useEffect(() => {
-    if (!existingRecord) {
-      setDraft(EMPTY_DRAFT)
-      return
-    }
-    setDraft({
-      activityMinutes: normalizeActivityMinutes(existingRecord),
-      ateSweets: existingRecord.ateSweets,
-      condition: existingRecord.condition,
-      hasPain: existingRecord.hasPain,
-      painNote: existingRecord.painNote,
-      memo: existingRecord.memo,
-      weightText: existingRecord.weight === null ? '' : String(existingRecord.weight),
-      isLightMode: existingRecord.isLightMode,
-    })
-  }, [existingRecord])
+    setDraftState((previous) =>
+      previous.date === targetDate && previous.touched
+        ? previous
+        : { date: targetDate, touched: false, values: draftFromRecord(existingRecord) },
+    )
+  }, [existingRecord, targetDate])
 
   const update = <K extends keyof Draft>(key: K, value: Draft[K]) => {
-    setDraft((previous) => ({ ...previous, [key]: value }))
+    setDraftState((previous) => ({
+      ...previous,
+      touched: true,
+      values: { ...previous.values, [key]: value },
+    }))
   }
 
-  const updateActivityMinutes = useCallback((activityId: string, value: number) => {
-    setDraft((previous) => ({
-      ...previous,
-      activityMinutes: {
-        ...previous.activityMinutes,
-        [activityId]: sanitizeMinutes(value),
-      },
-    }))
-  }, [])
+  /* 運動は、押した瞬間に保存する（2026-12-03。ホームと同じ）。
+     保存の中身はホームとまったく同じ入口（saveActivityMinutes）を通るので、
+     その日の目標の控え・ポイントの付け直し・おかえりボーナスもホームと同じになる。 */
+  const handleActivityChange = useCallback(
+    (activityId: string, value: number) => {
+      void saveActivityMinutes(targetDate, activityId, value)
+    },
+    [saveActivityMinutes, targetDate],
+  )
+
+  // 画面に出す運動の分数は、保存済みの記録そのもの
+  const savedActivityMinutes = normalizeActivityMinutes(existingRecord ?? {})
 
   const care = getCareAdvice({ condition: draft.condition, hasPain: draft.hasPain })
-  const draftHasActivity = Object.values(draft.activityMinutes).some((minutes) => minutes > 0)
+  const hasSavedActivity = Object.values(savedActivityMinutes).some((minutes) => minutes > 0)
 
   const handleSubmit = async () => {
     let weight: number | null = null
@@ -128,8 +166,9 @@ export function RecordScreen() {
     }
     setWeightError(null)
 
+    /* 運動の分数は渡さない（押した瞬間に保存済み）。
+       渡さなければ、保存のときに記録にある最新の分数がそのまま残る。 */
     await saveRecord(targetDate, {
-      activityMinutes: draft.activityMinutes,
       ateSweets: draft.ateSweets,
       condition: draft.condition,
       hasPain: draft.hasPain,
@@ -166,7 +205,7 @@ export function RecordScreen() {
         <div>
           {/* 運動を同じ形で並べる。順番も表示の大きさも揃える。 */}
           {visibleActivities.map((activity) => {
-            const minutes = draft.activityMinutes[activity.id] ?? 0
+            const minutes = savedActivityMinutes[activity.id] ?? 0
             // 過去日を書き直すときも、その日の判定に使った目標をそのまま使う
             const target = getEffectiveTarget(existingRecord ?? {}, activity)
             return (
@@ -185,7 +224,9 @@ export function RecordScreen() {
                     care.shouldRest,
                   )}
                   achieved={minutes >= target}
-                  onChangeMinutes={updateActivityMinutes}
+                  // 保存中は押せない（ホームと同じ）
+                  disabled={saving}
+                  onChangeMinutes={handleActivityChange}
                 />
               </div>
             )
@@ -301,7 +342,7 @@ export function RecordScreen() {
             </p>
             {/* おやすみを選んでも運動を記録した日は、カレンダーに 🌿 が付かない（isRestDay）。
                 理由が分からないままにしないよう、そのときだけ一言添える。 */}
-            {draft.isLightMode && draftHasActivity && (
+            {draft.isLightMode && hasSavedActivity && (
               <p className="mt-1 text-base text-ink-500">
                 運動を記録した日は、カレンダーにはおやすみの印（🌿）ではなく、運動の印が付きます
               </p>

@@ -64,12 +64,14 @@ async function recordPastDay(user: User, daysAgo: number) {
   window.history.pushState({}, '', `/record/${date}`)
   window.dispatchEvent(new PopStateEvent('popstate'))
   await screen.findByText('この日の記録')
+  /* 時間ボタンは押した瞬間に保存される（2026-12-03・ホームと同じ）。
+     はじめての記録なので、この画面のうちに「はじめの一歩」などのお祝いが出る */
   await user.click(screen.getByRole('button', { name: 'ウォーキング 30分' }))
-  await user.click(screen.getByRole('button', { name: 'この日を記録する' }))
-  await screen.findByText('今日のミッション')
-  // はじめての記録なので「はじめの一歩」などのお祝いが出る
   await screen.findByRole('button', { name: 'やった！' })
   await closeCelebrations(user)
+  // 下のボタンを押さず「もどる」で離れても、運動は保存されたまま
+  await user.click(screen.getByRole('button', { name: 'もどる' }))
+  await screen.findByText('今日のミッション')
 }
 
 /** 保存のお知らせ（role="status"）の中にあるか */

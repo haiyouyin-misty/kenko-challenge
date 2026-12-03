@@ -166,16 +166,30 @@ describe('おやすみの日 🌿（運動をせずにおやすみにした日�
     await user.click(screen.getByRole('button', { name: '今日はおやすみ' }))
     expect(screen.queryByText(MOVED_HINT), '運動 0 分なら理由の一言は要らない').toBeNull()
 
-    await user.click(screen.getByRole('button', { name: 'ウォーキング 10分' }))
+    /* 運動の時間ボタンは、押した瞬間に保存される（2026-12-03・ホームと同じ）。
+       保存が終わる（ボタンが選ばれた状態になる）のを待ち、お祝いが出たら閉じてから次へ。
+       保存中は押せないため。 */
+    const pressWalking10 = async (expected: boolean) => {
+      await user.click(screen.getByRole('button', { name: 'ウォーキング 10分' }))
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'ウォーキング 10分' })).toHaveAttribute(
+          'aria-pressed',
+          String(expected),
+        ),
+      )
+      await closeCelebrations(user)
+    }
+
+    await pressWalking10(true)
     expect(screen.getByText(MOVED_HINT)).toBeInTheDocument()
 
     // 運動を取り消す（同じボタンをもう一度）と、理由の一言も消える
-    await user.click(screen.getByRole('button', { name: 'ウォーキング 10分' }))
+    await pressWalking10(false)
     expect(screen.queryByText(MOVED_HINT)).toBeNull()
 
     // 「いつもどおり」に戻して運動を入れても、理由の一言は出ない
     await user.click(screen.getByRole('button', { name: 'いつもどおり' }))
-    await user.click(screen.getByRole('button', { name: 'ウォーキング 10分' }))
+    await pressWalking10(true)
     expect(screen.queryByText(MOVED_HINT)).toBeNull()
   }, 60000)
 

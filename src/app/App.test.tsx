@@ -650,7 +650,11 @@ describe('続けたくなる仕掛け', () => {
     window.dispatchEvent(new PopStateEvent('popstate'))
     await screen.findByText('この日の記録')
 
+    /* 時間ボタンは押した瞬間に保存される（2026-12-03・ホームと同じ）。
+       はじめての記録なのでお祝いが出る。閉じてから、下のボタンでホームへ戻る */
     await user.click(screen.getByRole('button', { name: 'ウォーキング 30分' }))
+    await screen.findByRole('dialog')
+    await closeCelebrations(user)
     await user.click(screen.getByRole('button', { name: 'この日を記録する' }))
 
     // ホームへ戻ると迎えられる
