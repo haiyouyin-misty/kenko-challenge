@@ -306,7 +306,7 @@
 <!-- ================================================================ 4 -->
 <section class="slide">
   <div class="kicker">体験 1 ・ 毎日の記録</div>
-  <h1>記録は「1回押すだけ」。保存ボタンはありません</h1>
+  <h1>運動の記録は「1回押すだけ」。押したときに保存されます</h1>
   <div class="two">
     <figure class="shot">
       <div class="frame">
@@ -585,7 +585,7 @@
         <li><b class="n">2</b><div><b>今日の体調</b>：5段階から選ぶ</div></li>
         <li><b class="n">3</b><div><b>痛み・違和感</b>：「ある」日は<span class="nw">運動をすすめない</span></div></li>
       </ol>
-      <div class="why"><b>配慮：</b>不調・痛みの日は「今日は無理せず休みましょう」「痛みが続く場合は医療機関へ相談してください」と表示します。ほかに<span class="nw">「今日はおやすみ」</span>（運動を休む日）・<span class="nw">体重（任意）</span>・メモなど。過去の日を開くと、見出しは<span class="nw">「この日の体調」</span>のように、その日に合わせた<span class="nw">言い方になります。</span></div>
+      <div class="why"><b>配慮：</b>不調・痛みの日は「今日は無理せず休みましょう」「痛みが続く場合は医療機関へ相談してください」と表示します。ほかに<span class="nw">「今日はおやすみ」</span>（運動を休む日）・<span class="nw">体重（任意）</span>・メモなど。過去の日を開くと、見出しは<span class="nw">「この日の体調」</span>のように、その日に合わせた<span class="nw">言い方になります。</span><br><b>保存：</b>これらは、書いたあとに画面の下の<span class="nw">「今日を記録する」</span>（過去の日は<span class="nw">「この日を記録する」</span>）を押して保存します。運動の時間は、ホームと同じく押したときに保存されます。</div>
     </div>
   </div>
   <div class="ft"><span>画面は架空のデモデータです</span><span>14 / 19</span></div>
@@ -671,12 +671,12 @@
   <table>
     <tr><th style="width:56%">守ると決めたルール</th><th>確かめられるファイル</th></tr>
     <tr><td>記録を繰り返し保存しても、ポイントは重複して付かない<span class="nw">（ポイントは記録から計算し直す）</span></td><td><code>src/domain/points.ts</code><br><code>src/domain/points.test.ts</code></td></tr>
-    <tr><td>アプリを更新しても、これまでの記録を書き換えない</td><td><code>src/data/db.ts</code><br><code>src/data/migrationV7.test.ts</code> ほか</td></tr>
+    <tr><td>アプリを更新しても、これまでの記録の値は変えない<span class="nw">（足りない欄を足すだけ）</span></td><td><code>src/data/db.ts</code><br><code>src/data/migrationV7.test.ts</code> ほか</td></tr>
     <tr><td>休み明けは責めずに迎え、戻った日にボーナスを付ける</td><td><code>src/domain/gamification.ts</code><br><code>src/domain/points.ts</code></td></tr>
     <tr><td>登った高さは保存せず、ポイントから計算する<span class="nw">（ごほうびを受け取っても下りない）</span></td><td><code>src/domain/climb.ts</code></td></tr>
     <tr><td>2人の記録を混ぜない<span class="nw">（私の記録は母のポイント・バッジに入らない）</span></td><td><code>src/app/twoCalendars.test.tsx</code></td></tr>
     <tr><td>記録は端末の中だけ。控えの書き出し・読み込みと、すべて消すができる</td><td><code>src/data/localRepository.ts</code></td></tr>
-    <tr><td>1回押すだけで記録し、同じボタンをもう一度押すと取り消せる</td><td><code>src/ui/components/ActivityInput.tsx</code></td></tr>
+    <tr><td>1回押すだけで記録し、同じボタンをもう一度押すと取り消せる</td><td><code>src/ui/components/ActivityInput.tsx</code><br><code>src/app/recordOneClickSave.test.tsx</code></td></tr>
     <tr><td>「失敗」「サボり」など、責める言葉を使わない</td><td><code>src/ui/tone.test.ts</code></td></tr>
   </table>
   <div class="why" style="margin-top:14px">このガイドの写真は、パソコンの中の確認用ページに<b>架空のデモデータ</b>を入れて撮影しました。母の記録は使っていません。</div>
