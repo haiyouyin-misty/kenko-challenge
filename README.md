@@ -1,5 +1,9 @@
 # 健康チャレンジ
 
+> ※本READMEは日本語で記載しています。ブラウザの自動翻訳が有効になっている場合は、原文表示に切り替えてご覧ください。
+>
+> This README is written in Japanese. If automatic translation is enabled, please view the original text.
+
 母の運動習慣を、楽しく・休んでも戻ってこられるように支える Web アプリです。
 企画・要件・検証・改善の判断は私が行い、設計・実装・テストは AI コーディングツールの Claude Code が担当しました。
 考えの壁打ちと、Claude Code への依頼文づくりには ChatGPT も使いました。
