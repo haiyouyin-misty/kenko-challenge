@@ -201,6 +201,7 @@
   table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 15.5px; line-height: 1.5; }
   th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { background: var(--brand-soft); color: var(--brand-dark); font-size: 14.5px; }
+  table.tight th, table.tight td { padding-top: 6px; padding-bottom: 6px; }
   td code { font-family: Consolas, "BIZ UDGothic", monospace; font-size: 14.5px; color: var(--brand-dark); }
 
   /* ---------- 役割 ---------- */
@@ -240,7 +241,7 @@
         <b>デモ：</b><a href="https://kenko-challenge-demo.pages.dev">kenko-challenge-demo.pages.dev</a>（ログイン不要）<br>
         <b>推奨：</b>パソコンの Chrome / Edge<br>
         ※ タッチ画面でスクロールしにくい場合は、画面右側の<span class="nw">スクロールバー</span>をマウスでお使いください<br>
-        <b>記録：</b>外部へは送信せず、見る方のブラウザの中だけに保存
+        <b>記録：</b>自動で外部へ送信せず、見る方のブラウザの中だけに保存
       </div>
     </div>
     <figure class="shot"><img src="../images/b01-home.png" alt="ホーム画面"></figure>
@@ -271,7 +272,7 @@
   </div>
   <div class="band">
     <div><b>使う人</b>50代の母。（主にパソコンで入力）もう1つのカレンダーは開発者の私（息子）用で、母と一緒に私も記録を続けながら、使いにくさや改善点を見つけています。（15枚目）</div>
-    <div><b>データ</b>記録は端末のブラウザの中だけに保存。共有の機能も、<span class="nw">健康の記録</span>を外へ送る仕組みもないため、プライバシーの面でも安心して使えます。</div>
+    <div><b>データ</b>記録は端末のブラウザの中だけに保存し、アプリから自動で外部へ送ることはありません。週の報告文は本人の操作でコピー・共有できますが、<span class="nw">体重・体調・メモ</span>は含めません。</div>
     <div><b>作り方</b>企画・要件・検証・改善の判断は私。設計・実装・テストは AI（Claude Code）が担当。（考えの壁打ちと依頼文づくりには ChatGPT も使用）</div>
   </div>
   <div class="ft"><span>健康チャレンジ ｜ 画面で見るガイド</span><span>2 / 19</span></div>
@@ -536,7 +537,7 @@
         <li><b class="n">2</b><div>先週と比べた<b>前向きな一言</b>（減ったとしても責めない）</div></li>
         <li><b class="n">3</b><div><b>いま続けて</b>：連続が途切れても「0日」ではなく「今日から」</div></li>
       </ol>
-      <div class="why"><b>工夫：</b>週の報告文をコピーできますが、<span class="nw">体重・体調・メモ</span>は含まれません。<span class="nw">体重の入力は任意で、</span>2回以上記録すると<span class="nw">グラフが表示されます。</span><span class="nw">体重だけで評価しない設計です。</span></div>
+      <div class="why"><b>工夫：</b>週の報告文をコピー・共有できますが、<span class="nw">体重・体調・メモ</span>は含まれません。<span class="nw">体重の入力は任意で、</span>2回以上記録すると<span class="nw">グラフが表示されます。</span><span class="nw">体重だけで評価しない設計です。</span></div>
     </div>
   </div>
   <div class="ft"><span>画面は架空のデモデータです</span><span>12 / 19</span></div>
@@ -629,7 +630,7 @@
       <div class="box"><b>利用者のブラウザ</b><br>記録・ポイント・バッジ・ごほうび・登山の開始日（IndexedDB）</div>
       <div class="arrow">↕ 書き出し・読み込み（使う人の操作）</div>
       <div class="box"><b>控えファイル（JSON）</b><br>別の端末へ移すときに使う</div>
-      <div class="box no">外部のサーバー・クラウド・分析ツール<br><b>→ 健康の記録は送信しない</b><br>（本番・デモとも CSP に <span class="nw"><code>connect-src 'none'</code></span> を設定）</div>
+      <div class="box no">外部のサーバー・クラウド・分析ツール<br><b>→ 健康の記録を自動で送信しない</b><br>（本番・デモとも CSP に <span class="nw"><code>connect-src 'none'</code></span> を設定）</div>
       <div class="why" style="margin-top:4px"><b>備考：</b>端末の故障や破損に備えて、記録の控え（バックアップ）をいつでも書き出せるようにしました。控えを取っておけば、<span class="nw">積み重ねた記録</span>を別の端末へ引き継げます。</div>
     </div>
   </div>
@@ -666,16 +667,16 @@
 <!-- ================================================================ 18 -->
 <section class="slide">
   <div class="kicker">ソースコードを見る方へ</div>
-  <h1>守ると決めたルールと、確かめられるファイル</h1>
-  <p class="lead">コードは AI が書き、何を守るかは私が決めました。ルールごとに、エンジニアの方が確かめられる場所を並べています。<br>コード：<a href="https://github.com/haiyouyin-misty/kenko-challenge">github.com/haiyouyin-misty/kenko-challenge</a></p>
-  <table>
-    <tr><th style="width:56%">守ると決めたルール</th><th>確かめられるファイル</th></tr>
+  <h1>仕様・設計上の工夫と、確認できるソースコード</h1>
+  <p class="lead">利用者にとって何が必要か、何を守るべきかを考え、Claude Code と仕様を詰めてきました。その工夫を確認できる箇所です。<br>コード：<a href="https://github.com/haiyouyin-misty/kenko-challenge">github.com/haiyouyin-misty/kenko-challenge</a></p>
+  <table class="tight">
+    <tr><th style="width:56%">仕様・設計上の工夫</th><th>確認できるファイル</th></tr>
     <tr><td>記録を繰り返し保存しても、ポイントは重複して付かない<span class="nw">（ポイントは記録から計算し直す）</span></td><td><code>src/domain/points.ts</code><br><code>src/domain/points.test.ts</code></td></tr>
-    <tr><td>アプリを更新しても、これまでの記録の値は変えない<span class="nw">（足りない欄を足すだけ）</span></td><td><code>src/data/db.ts</code><br><code>src/data/migrationV7.test.ts</code> ほか</td></tr>
+    <tr><td>アプリを更新しても、運動記録などの既存データを引き継ぐ<span class="nw">（データ移行処理）</span></td><td><code>src/data/db.ts</code><br><code>src/data/migrationV1.test.ts</code> ほか</td></tr>
     <tr><td>休み明けは責めずに迎え、戻った日にボーナスを付ける</td><td><code>src/domain/gamification.ts</code><br><code>src/domain/points.ts</code></td></tr>
-    <tr><td>登った高さは保存せず、ポイントから計算する<span class="nw">（ごほうびを受け取っても下りない）</span></td><td><code>src/domain/climb.ts</code></td></tr>
+    <tr><td>登った高さは保存せず、登り始めた日以降のポイントから計算する<span class="nw">（ごほうびを受け取っても下りない）</span></td><td><code>src/domain/climb.ts</code></td></tr>
     <tr><td>2人の記録を混ぜない<span class="nw">（私の記録は母のポイント・バッジに入らない）</span></td><td><code>src/app/twoCalendars.test.tsx</code></td></tr>
-    <tr><td>記録は端末の中だけ。控えの書き出し・読み込みと、すべて消すができる</td><td><code>src/data/localRepository.ts</code></td></tr>
+    <tr><td>記録は端末のブラウザに保存。控えの書き出し・読み込みと、全記録の消去ができる</td><td><code>src/data/localRepository.ts</code></td></tr>
     <tr><td>1回押すだけで記録し、同じボタンをもう一度押すと取り消せる</td><td><code>src/ui/components/ActivityInput.tsx</code><br><code>src/app/recordOneClickSave.test.tsx</code></td></tr>
     <tr><td>「失敗」「サボり」など、責める言葉を使わない</td><td><code>src/ui/tone.test.ts</code></td></tr>
   </table>
