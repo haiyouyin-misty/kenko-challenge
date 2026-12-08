@@ -634,7 +634,7 @@
       <div class="box"><b>利用者のブラウザ</b><br>記録・ポイント・バッジ・ごほうび・登山の開始日（IndexedDB）</div>
       <div class="arrow">↕ 書き出し・読み込み（使う人の操作）</div>
       <div class="box"><b>控えファイル（JSON）</b><br>別の端末へ移すときに使う</div>
-      <div class="box no">外部のサーバー・クラウド・分析ツール<br><b>→ 健康の記録を自動で送信しない</b><br>（本番・デモとも CSP に <span class="nw"><code>connect-src 'none'</code></span> を設定）</div>
+      <div class="box no">外部のサーバー・クラウド・分析ツール<br><b>→ 健康の記録を自動で送信しない</b><br>（本番・デモとも、アプリからの通信を許さない指定（CSP の <span class="nw"><code>connect-src 'none'</code></span>）を設定）</div>
       <div class="why" style="margin-top:4px"><b>備考：</b>端末の故障や破損に備えて、記録の控え（バックアップ）をいつでも書き出せるようにしました。控えを取っておけば、<span class="nw">積み重ねた記録</span>を別の端末へ引き継げます。</div>
     </div>
   </div>
