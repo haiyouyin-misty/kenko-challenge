@@ -1,0 +1,6 @@
+# どの OS で取り出しても、テキストは LF のままにする。
+# （Windows の Git の既定 core.autocrlf=true で CRLF になると、
+#   ソースの文字列を読んで調べるテストのうち 3 ファイルが失敗するため）
+* text=auto eol=lf
+*.png binary
+*.pdf binary

@@ -114,12 +114,32 @@ describe('記録画面の「今日 / この日」の言い方', () => {
     go(`/record/${PAST_DAY}`)
     await screen.findByRole('button', { name: 'この日を記録する' })
     await user.click(screen.getByRole('button', { name: 'ウォーキング 30分' }))
+    /* 運動の時間は押した瞬間に保存される（2026-12-03）。保存のあいだ下のボタンは
+       「保存しています…」になり押せないので、保存が終わる（選ばれた状態になる）のを待つ。
+       お祝いが出たら閉じる。 */
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'ウォーキング 30分' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    )
+    for (let i = 0; i < 8; i += 1) {
+      const close = screen.queryByRole('button', { name: 'やった！' })
+      if (!close) break
+      await user.click(close)
+    }
     await user.click(screen.getByRole('button', { name: '良い' }))
     await user.click(screen.getByRole('button', { name: 'この日はおやすみ' }))
     await user.click(screen.getByRole('button', { name: 'この日を記録する' }))
 
     const db = await getDB()
-    await waitFor(async () => expect(await db.getAll('dayRecords')).toHaveLength(1))
+    /* 運動の保存で記録はもう 1 件あるので、件数ではなく
+       下のボタンで保存した欄（体調）が入るまで待つ */
+    await waitFor(async () => {
+      const rows = await db.getAll('dayRecords')
+      expect(rows).toHaveLength(1)
+      expect(rows[0]?.condition).toBe('good')
+    })
     const [record] = await db.getAll('dayRecords')
     expect(record.date).toBe(PAST_DAY)
     expect(record.condition).toBe('good')
