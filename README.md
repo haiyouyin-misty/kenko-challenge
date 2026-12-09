@@ -238,8 +238,10 @@ Node.js 24 で確認しています。Windows でテストを再現する場合�
 
 ```
 npm ci
-npm run dev
+npm run dev -- --host 127.0.0.1
 ```
+
+`--host 127.0.0.1` は、サーバーを自分の PC からだけ開くための指定です。（下のデモの確認用サーバーも同じ指定にしています）起動後に表示されるアドレスを開いてください。
 
 ```
 npm test
@@ -250,12 +252,14 @@ npm run security-check
 npm run release-audit
 ```
 
+ほかの処理を動かさない状態では、全 1,860 件が 3 回続けて成功しました。（2026-12-09・開発に使っている PC で、1 回あたり約 5〜7 分）全体を 2 つ同時に流すなど PC への負荷が大きいときは、一部のテストが時間切れで失敗することがありました。その場合は、ほかの処理を止めて、失敗したファイルだけをもう一度流してください。
+
 審査用デモ（架空のデータ入り）を手元で作るとき:
 
 ```
 npm run build:demo
 npm run release-audit:demo
-npm run preview:demo
+npm run preview:demo -- --host 127.0.0.1
 ```
 
 ## ライセンス
