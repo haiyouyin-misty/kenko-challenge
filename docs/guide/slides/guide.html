@@ -241,6 +241,7 @@
         <b>デモ：</b><a href="https://kenko-challenge-demo.pages.dev">kenko-challenge-demo.pages.dev</a>（ログイン不要）<br>
         <b>推奨：</b>パソコンの Chrome / Edge<br>
         ※ タッチ画面でスクロールしにくい場合は、画面右側の<span class="nw">スクロールバー</span>をマウスでお使いください<br>
+        <b>操作：</b>画面の上のメニューで切り替え（ホーム・カレンダー・<span class="nw">レポート・登山・ごほうび・せってい）</span><br>
         <b>記録：</b>自動で外部へ送信せず、見る方のブラウザの中だけに保存
       </div>
     </div>
@@ -262,16 +263,16 @@
     <figure class="shot">
       <img src="../images/b02-calendar.png" alt="カレンダー">
       <h3>② 運動した日がひと目で分かる</h3>
-      <figcaption>運動した日・少しできた日・おやすみにした日が、<span class="nw">印で見分けられます。</span></figcaption>
+      <figcaption>いずれかの運動が目標の時間に届いた日・目標には届かなかったが少し運動した日・おやすみにした日が、<span class="nw">印で見分けられます。</span></figcaption>
     </figure>
     <figure class="shot">
       <img src="../images/b15-mountain-summit.png" alt="登頂のお知らせ">
       <h3>③ ポイントで山を登る</h3>
-      <figcaption>1pt＝1m。休んでも山は下りず、いつでも<span class="nw">続きから登れます。</span></figcaption>
+      <figcaption>登山を始めた日から、運動やボーナスで貯めたポイントに応じて、1pt＝1m 登ります。登ってもポイントは減らず、休んでも山は<span class="nw">下りません。</span></figcaption>
     </figure>
   </div>
   <div class="band">
-    <div><b>使う人</b>50代の母です。（主にパソコンで入力）もう1つのカレンダーは、開発者の私（息子）が自分で使うためのものです。（15枚目）</div>
+    <div><b>使う人</b>50代の母です。（主にパソコンで入力）もう1つのカレンダーは、開発者の私（息子）が自分で使うためのものです。（15ページ）</div>
     <div><b>データ</b>記録は端末のブラウザの中だけに保存し、アプリから自動で外部へ送ることはありません。週のまとめは、本人の操作で報告文としてコピー・共有することもできます。<span class="nw">（体重・体調・メモは含めません）</span></div>
     <div><b>作り方</b>企画・要件・検証・改善の判断は私。設計・実装・テストは AI（Claude Code）が担当。（考えの壁打ちと依頼文づくりには ChatGPT も使用）</div>
   </div>
@@ -300,13 +301,13 @@
       <figcaption><b>「今日から始める」</b><br>健康診断などの日を選ぶと、ホームに「あと◯日」が出ます。（任意）</figcaption>
     </figure>
   </div>
-  <div class="why" style="margin-top:22px"><b>備考：</b>審査用デモは、はじめの設定を済ませた状態でホームから始まるため、この3画面は表示されません。次のスライド（4ページ目）からお試しください。<span class="ref"><b class="n">3</b><span>目標の日は、あとから追加・削除でき、ホームに出す目標も選び直せます。デモでも、ホームの「健康診断まで あと◯日」を押すと、その画面が開きます。</span></span></div>
+  <div class="why" style="margin-top:22px"><b>備考：</b>審査用デモは、はじめの設定を済ませた状態でホームから始まるため、この3画面は表示されません。次のページ（4ページ）からお試しください。<span class="ref"><b class="n">3</b><span>目標の日は、あとから追加・削除でき、ホームに出す目標も選び直せます。デモでも、ホームの「健康診断まで あと◯日」を押すと、その画面が開きます。</span></span></div>
   <div class="ft"><span>健康チャレンジ ｜ 画面で見るガイド</span><span>3 / 19</span></div>
 </section>
 
 <!-- ================================================================ 4 -->
 <section class="slide">
-  <div class="kicker">体験 1 ・ 毎日の記録</div>
+  <div class="kicker">体験 1 ・ ホームで毎日の記録</div>
   <h1>運動の記録は、ボタンを1回押すだけで保存される</h1>
   <div class="two">
     <figure class="shot">
@@ -314,7 +315,7 @@
         <img src="../images/d05-demo-before-record.png" alt="押す前のホーム（審査用デモを開いてすぐ）">
         <span class="ring" data-n="1" style="left:30.3%;top:45.6%;width:10.7%;height:8.9%"></span>
       </div>
-      <figcaption><b>押す前</b>：運動ごとに、目標に合わせた時間のボタンが並びます。</figcaption>
+      <figcaption><b>押す前（ホーム）</b>：運動ごとに、目標に合わせた時間のボタンが並びます。</figcaption>
     </figure>
     <figure class="shot">
       <div class="frame">
@@ -329,10 +330,10 @@
   <div class="inline-points">
     <span><b class="n">1</b>「30分」を押す</span>
     <span><b class="n">2</b>✓ が付き「ウォーキング達成！」</span>
-    <span><b class="n">3</b>目標の時間に届くと、運動ごとに +10pt。休み明けの +5pt は別に知らせる（7枚目）</span>
+    <span><b class="n">3</b>目標の時間に届くと、運動ごとに +10pt。休み明けの +5pt は別に知らせる（7ページ）</span>
     <span><b class="n">4</b>今日のミッションにもチェック</span>
   </div>
-  <div class="why"><b>備考：</b>写真は、審査用デモを開いてすぐの画面と、「30分」を押した直後です。デモでは最初の記録で「おかえりバッジ」のお祝いが出ます。「やった！」で閉じると、<span class="nw">この画面です。（7枚目）</span><br>押し間違えたら、同じボタンをもう一度押すと取り消せます。12分のようにボタンにない時間も「じぶんで入力する」から1分単位で記録でき、目標に届かない日も<span class="nw">「12 / 30分」</span>のように積み重ねが残ります。</div>
+  <div class="why"><b>備考：</b>写真は、審査用デモを開いてすぐの画面と、「30分」を押した直後です。デモでは最初の記録で「おかえりバッジ」のお祝いが出ます。「やった！」で閉じると、<span class="nw">この画面です。（7ページ）</span><br>押し間違えたら、同じ時間のボタンをもう一度押すと取り消せます。12分のようにボタンにない時間も「じぶんで入力する」から1分単位で記録でき、目標に届かない日も<span class="nw">「12 / 30分」</span>のように積み重ねが残ります。</div>
   <div class="ft"><span>画面は架空のデモデータです</span><span>4 / 19</span></div>
 </section>
 
@@ -340,13 +341,14 @@
 <section class="slide">
   <div class="kicker">体験 1 ・ 小さな達成感</div>
   <h1>バッジは「取れた瞬間」にお祝いし、積み重ねを金・銀・銅の3段階で表す</h1>
+  <p class="lead">試し方：メニューの「ごほうび」の「あつめたバッジ」で、獲得ずみ・未獲得のバッジを確認できます。</p>
   <div class="two">
     <figure class="shot">
       <div class="frame">
         <img src="../images/a06-badge-celebration.png" alt="はじめての記録で出るお祝い">
         <span class="ring" data-n="1" style="left:30.6%;top:16.4%;width:37.8%;height:67.4%"></span>
       </div>
-      <figcaption><b>はじめて記録した瞬間（画面例）</b>：銅の「はじめの一歩」。同時に複数取れたら1つずつ出ます。審査用デモでは獲得ずみですが、今日を記録すると「おかえりバッジ」のお祝いを見られます。（7枚目）</figcaption>
+      <figcaption><b>はじめて記録した瞬間（画面例）</b>：銅の「はじめの一歩」。同時に複数取れたら1つずつ出ます。審査用デモでは獲得ずみですが、今日を記録すると「おかえりバッジ」のお祝いを見られます。（7ページ）</figcaption>
     </figure>
     <figure class="shot">
       <div class="frame">
@@ -370,7 +372,7 @@
 <section class="slide">
   <div class="kicker">体験 2 ・ 見える化</div>
   <h1>カレンダーで「できた日」が一目で分かる</h1>
-  <p class="lead">試し方：メニューの「カレンダー」から。印が少ないときは、月の名前の左にある「‹」で前の月へ。</p>
+  <p class="lead">試し方：メニューの「カレンダー」から。月の名前の左にある「‹」を押すと、前の月の架空の記録も確認できます。</p>
   <div class="main" style="grid-template-columns: 600px 1fr">
     <figure class="shot">
       <div class="frame">
@@ -386,9 +388,9 @@
       <ol class="points">
         <li><b class="n">1</b><div><b>👑</b> ウォーキングとトランポリンの両方が目標に届いた日<span class="nw">（ボーナス +5pt が付く）</span></div></li>
         <li><b class="n">2</b><div><b>🌱</b> 少し運動したが、どの運動も目標に届かなかった日<span class="nw">（未達成としてゼロ扱いしない）</span></div></li>
-        <li><b class="n">3</b><div><b>🌿</b> おやすみを選び、運動を記録しなかった日<span class="nw">（続けている日に数える）</span></div></li>
+        <li><b class="n">3</b><div><b>🌿</b> おやすみを選び、運動を記録しなかった日<span class="nw">（運動していなくても、連続日数に数える）</span></div></li>
         <li><b class="n">4</b><div>記録のない日は<b>何も出さない</b>（責める印は作らない）</div></li>
-        <li><b class="n">5</b><div><b>緑の枠</b>が「今日」。日付を押すと、その日の記録を見たり書いたりできる</div></li>
+        <li><b class="n">5</b><div><b>緑の枠</b>が「今日」。日付を押すと、その日の運動などの記録を<span class="nw">確認・入力できる</span></div></li>
       </ol>
       <div class="why"><b>工夫：</b>いつ・どの運動をしたかがカレンダーだけで一目で分かるよう、記録の種類ごとの絵文字で表示しています。（<span class="nw">🚶 ウォーキング</span>・<span class="nw">⭐ トランポリン</span>・<span class="nw">🏋️ ダンベルトレーニング</span>・<span class="nw">🍰 甘いもの</span> など）</div>
     </div>
@@ -447,7 +449,7 @@
         <li><b class="n">3</b><div>「山頂まで あと◯m」と具体的に<span class="nw">（この例は <b>あと21m</b>）</span></div></li>
         <li><b class="n">4</b><div>休んだ日は「<b>山はここで待っています</b>。いつでも続きから」と、責めずに<span class="nw">声をかける</span></div></li>
       </ol>
-      <div class="why"><b>参考：</b>母も私も好きだった任天堂の『Wii Fit U』の「のぼってチャレンジ」を参考にしました。<br><b>工夫：</b>登り始めた日以降に貯めたポイントを、<span class="nw">1pt＝1m</span> で数えます。<span class="nw">六甲山 931m</span> → <span class="nw">雲取山 2,017m</span> → <span class="nw">富士山 3,776m</span> と実在の標高に合わせています。日々の積み重ねが失われないよう、ごほうびを受け取っても山を下りません。（11枚目）</div>
+      <div class="why"><b>参考：</b>母も私も好きだった任天堂の『Wii Fit U』の「のぼってチャレンジ」を参考にしました。<br><b>工夫：</b>登り始めた日以降に貯めたポイントを、<span class="nw">1pt＝1m</span> で数えます。<span class="nw">六甲山 931m</span> → <span class="nw">雲取山 2,017m</span> → <span class="nw">富士山 3,776m</span> と実在の標高に合わせています。日々の積み重ねが失われないよう、ごほうびを受け取っても山を下りません。（11ページ）</div>
     </div>
   </div>
   <div class="ft"><span>画面は架空のデモデータです</span><span>8 / 19</span></div>
@@ -501,6 +503,7 @@
 <section class="slide">
   <div class="kicker">機能紹介 ・ ごほうび</div>
   <h1>ごほうびは自分で決められ、受け取ってもポイントは減らない</h1>
+  <p class="lead">試し方：メニューの「ごほうび」から。</p>
   <div class="main">
     <figure class="shot">
       <img src="../images/b05-rewards.png" alt="ごほうびとバッジ">
@@ -618,6 +621,7 @@
 <section class="slide">
   <div class="kicker">安心して使うために</div>
   <h1>記録は端末の中だけに保存し、控えがあれば別の端末へ引き継げる</h1>
+  <p class="lead">試し方：メニューの「せってい」を開くと、この画面です。</p>
   <div class="main" style="grid-template-columns: 640px 1fr">
     <figure class="shot">
       <div class="frame">
@@ -626,7 +630,7 @@
         <span class="ring" data-n="2" style="left:26.4%;top:82%;width:46%;height:18%"></span>
       </div>
       <figcaption class="legend">
-        <span class="row"><b class="n">1</b><span>いまの記録</span></span>
+        <span class="row"><b class="n">1</b><span>いまの記録：このブラウザに保存されている記録の日数とポイント。控えを読み込んだあと、記録が戻ったかの目安になります。</span></span>
         <span class="row"><b class="n">2</b><span>バックアップ：記録を書き出す／書き出した記録を読み込む。<br>下には「すべての記録を消す」もあります。</span></span>
       </figcaption>
     </figure>
@@ -663,7 +667,7 @@
       </ul>
     </div>
   </div>
-  <div class="example"><b>例：</b>「登山チャレンジ」の入口をメニューに独立させたこと。<br>当初、登山チャレンジはホーム画面の小さなボタンからしか開けず、自分で使ってみて不便だと感じた。AI はメニューの項目が増えることで画面が窮屈になることを懸念していたが、私は登山チャレンジへのアクセスのしやすさを優先した。<br>そのうえで、メニューの文字が切れないことを確認する条件を設けて独立させ、AI が実装と確認を担った。</div>
+  <div class="example"><b>意思決定と AI との役割分担の例：</b>「登山チャレンジ」の入口をメニューに独立させたこと。<br>当初、登山チャレンジはホーム画面の小さなボタンからしか開けず、自分で使ってみて不便だと感じた。AI はメニューの項目が増えることで画面が窮屈になることを懸念していたが、私は登山チャレンジへのアクセスのしやすさを優先した。<br>そのうえで、メニューの文字が切れないことを確認する条件を設けて独立させ、AI が実装と確認を担った。</div>
   <p class="note">※ 考えの壁打ちと、Claude Code への依頼文づくりには ChatGPT も使いました。</p>
   <div class="ft"><span>健康チャレンジ ｜ 画面で見るガイド</span><span>17 / 19</span></div>
 </section>
