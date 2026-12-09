@@ -16,7 +16,9 @@ interface Props {
 
 /**
  * 体重の推移。
- * 日々の値と 7日移動平均を並べて、短期の上下に一喜一憂しないようにする。
+ * 実際に記録した体重の推移を 1 本の線だけで示す。
+ * （7日移動平均の補助線は、2 本目の線が利用者を混乱させるため表示しない。
+ *  計算そのものは domain の buildWeightSeries に残してある）
  * 読み込みを軽くするため、この画面でだけ遅延読み込みする。
  *
  * `memo` で包んでいるのは、親が再描画されるたびにグラフ全体を
@@ -31,15 +33,16 @@ export const WeightChart = memo(function WeightChart({ series }: Props) {
       series.map((point) => ({
         date: `${Number(point.date.slice(5, 7))}/${Number(point.date.slice(8, 10))}`,
         weight: point.weight,
-        average: point.movingAverage,
       })),
     [series],
   )
 
+  // 左の余白を負にすると、縦軸の数値（67.3 など）の左端が切れる。
+  // 数値の幅（約 36px）が収まるよう、左の余白は 0 にしてある。
   return (
     <div className="h-56 w-full" aria-hidden="true">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+        <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="#eeeae3" vertical={false} />
           <XAxis
             dataKey="date"
@@ -55,10 +58,7 @@ export const WeightChart = memo(function WeightChart({ series }: Props) {
             width={44}
           />
           <Tooltip
-            formatter={(value, name) => [
-              `${String(value ?? '')}kg`,
-              name === 'average' ? '7日平均' : '体重',
-            ]}
+            formatter={(value) => [`${String(value ?? '')}kg`, '体重']}
             labelStyle={{ color: '#322f2b' }}
             contentStyle={{
               borderRadius: 12,
@@ -72,14 +72,6 @@ export const WeightChart = memo(function WeightChart({ series }: Props) {
             stroke="#8ecfae"
             strokeWidth={2}
             dot={{ r: 3, fill: '#4a9d7a' }}
-            connectNulls
-          />
-          <Line
-            type="monotone"
-            dataKey="average"
-            stroke="#4a9d7a"
-            strokeWidth={3}
-            dot={false}
             connectNulls
           />
         </LineChart>
