@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 730" width="820" height="730" role="img" aria-labelledby="arch-title arch-desc" font-family="'Yu Gothic UI','Meiryo','Hiragino Sans','Noto Sans JP',sans-serif">
+  <title id="arch-title">健康チャレンジの構成</title>
+  <desc id="arch-desc">Cloudflare はアプリのファイルを配信するだけで、健康の記録はブラウザの中の IndexedDB に保存する。画面（React）は AppDataProvider を通して、一部の画面は直接、Repository を呼ぶ。Repository だけが IndexedDB を読み書きする。domain の純粋関数は、画面・AppDataProvider・Repository の 3 か所から呼ばれる。ブラウザの外とやりとりするのは、本人が操作したときの週の報告文のコピー・共有と、控えファイルの書き出し・読み込みだけ。上下の並びは処理の順番ではなく、呼ぶ側と呼ばれる側の関係を表す。</desc>
+  <!-- README の構成図（7-1 技術）。外部ファイル・スクリプトは使っていない。
+       色はこの中の style だけで決め、ダークモードは端末・ブラウザの設定（prefers-color-scheme）に合わせる。
+       線の意味: 太線 = アプリのファイルの配信 / 細い実線 = 呼び出し / 点線 = 本人の操作 -->
+
+  <style>
+    .bg{fill:#ffffff}
+    .browser{fill:#f3f8f5;stroke:#3f8f6d;stroke-width:1.5}
+    .area{fill:#2c6e52;font-size:13px;font-weight:700}
+    .box{fill:#ffffff;stroke:#6e7781;stroke-width:1.2}
+    .out{fill:#ffffff;stroke:#6e7781;stroke-width:1.2;stroke-dasharray:5 4}
+    .t{fill:#1f2328;font-size:14px}
+    .b{font-weight:700}
+    .s{fill:#57606a;font-size:13px}
+    .code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;fill:#57606a}
+    .lbl{fill:#3d444d;font-size:13px;paint-order:stroke;stroke:#f3f8f5;stroke-width:5px;stroke-linejoin:round}
+    .lbl.o{stroke:#ffffff}
+    .deliver{stroke:#1f2328;stroke-width:3;fill:none}
+    .call{stroke:#1f2328;stroke-width:1.4;fill:none}
+    .user{stroke:#1f2328;stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+    .head{fill:#1f2328}
+    @media (prefers-color-scheme: dark){
+      .bg{fill:#0d1117}
+      .browser{fill:#122019;stroke:#4fb38a}
+      .area{fill:#7dd3ae}
+      .box,.out{fill:#161b22;stroke:#8b949e}
+      .t{fill:#e6edf3}
+      .s,.code{fill:#9da7b3}
+      .lbl{fill:#c9d1d9;stroke:#122019}
+      .lbl.o{stroke:#0d1117}
+      .deliver,.call,.user{stroke:#c9d1d9}
+      .head{fill:#c9d1d9}
+    }
+  </style>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="2" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" class="head"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="820" height="730"/>
+
+  <!-- ブラウザの外：配信 -->
+  <rect class="box" x="300" y="12" width="200" height="52" rx="6"/>
+  <text class="t b" x="400" y="34" text-anchor="middle">Cloudflare</text>
+  <text class="s" x="400" y="54" text-anchor="middle">静的ファイルの配信だけ</text>
+
+  <!-- ブラウザの中 -->
+  <rect class="browser" x="12" y="88" width="628" height="540" rx="10"/>
+  <text class="area" x="28" y="110">ブラウザの中</text>
+
+  <rect class="box" x="300" y="134" width="200" height="52" rx="6"/>
+  <text class="t b" x="400" y="156" text-anchor="middle">Service Worker</text>
+  <text class="s" x="400" y="176" text-anchor="middle">ファイルを事前キャッシュ</text>
+
+  <rect class="box" x="300" y="232" width="200" height="52" rx="6"/>
+  <text class="t b" x="400" y="254" text-anchor="middle">画面（React）</text>
+  <text class="code" x="400" y="274" text-anchor="middle">ui/screens</text>
+
+  <rect class="box" x="300" y="332" width="200" height="52" rx="6"/>
+  <text class="t b" x="400" y="354" text-anchor="middle">AppDataProvider</text>
+  <text class="s" x="400" y="374" text-anchor="middle">共有の状態・保存の窓口</text>
+
+  <rect class="box" x="300" y="432" width="200" height="52" rx="6"/>
+  <text class="t b" x="400" y="454" text-anchor="middle">Repository</text>
+  <text class="code" x="400" y="474" text-anchor="middle">data/localRepository</text>
+
+  <path class="box" d="M310 538a90 8 0 0 1 180 0v46a90 8 0 0 1 -180 0z"/>
+  <path class="box" d="M310 538a90 8 0 0 0 180 0" fill="none"/>
+  <text class="t b" x="400" y="566" text-anchor="middle">IndexedDB</text>
+  <text class="s" x="400" y="585" text-anchor="middle">記録・ポイント・設定</text>
+
+  <rect class="box" x="24" y="232" width="160" height="252" rx="6"/>
+  <text class="t b" x="104" y="334" text-anchor="middle">domain</text>
+  <text class="s" x="104" y="353" text-anchor="middle">純粋関数</text>
+  <text class="t" x="104" y="380" text-anchor="middle">ポイント・バッジ・</text>
+  <text class="t" x="104" y="399" text-anchor="middle">登山などの計算</text>
+
+  <!-- ブラウザの外：本人の操作 -->
+  <rect class="out" x="656" y="132" width="156" height="64" rx="6"/>
+  <text class="t b" x="734" y="153" text-anchor="middle">週の報告文</text>
+  <text class="s" x="734" y="172" text-anchor="middle">本人がコピー・共有</text>
+  <text class="s" x="734" y="190" text-anchor="middle">体重・体調・メモなし</text>
+
+  <rect class="out" x="656" y="226" width="156" height="64" rx="6"/>
+  <text class="t b" x="734" y="247" text-anchor="middle">控えファイル（JSON）</text>
+  <text class="s" x="734" y="266" text-anchor="middle">本人の操作で</text>
+  <text class="s" x="734" y="284" text-anchor="middle">書き出し・読み込み</text>
+
+  <!-- 配信（太線） -->
+  <path class="deliver" d="M400 64V126" marker-end="url(#arr)"/>
+  <text class="lbl o" x="392" y="81" text-anchor="end">アプリのファイル</text>
+  <path class="deliver" d="M400 186V224" marker-end="url(#arr)"/>
+  <text class="lbl" x="392" y="214" text-anchor="end">保存済みのファイルで応答</text>
+
+  <!-- 呼び出し（細い実線） -->
+  <path class="call" d="M400 284V324" marker-end="url(#arr)"/>
+  <text class="lbl" x="392" y="313" text-anchor="end">状態を読む・保存を頼む</text>
+  <path class="call" d="M400 384V424" marker-end="url(#arr)"/>
+  <text class="lbl" x="392" y="413" text-anchor="end">読み込み・保存</text>
+  <path class="call" d="M400 484V522" marker-end="url(#arr)"/>
+  <text class="lbl" x="392" y="512" text-anchor="end">読み書き</text>
+
+  <path class="call" d="M300 258H192" marker-end="url(#arr)"/>
+  <text class="lbl" x="242" y="250" text-anchor="middle">表示の計算</text>
+  <path class="call" d="M300 358H192" marker-end="url(#arr)"/>
+  <text class="lbl" x="242" y="350" text-anchor="middle">知らせ・合計</text>
+  <path class="call" d="M300 458H192" marker-end="url(#arr)"/>
+  <text class="lbl" x="242" y="450" text-anchor="middle">保存時の再計算</text>
+
+  <path class="call" d="M500 274H610V458H508" marker-end="url(#arr)"/>
+  <text class="lbl" x="602" y="351" text-anchor="end">一部の画面は</text>
+  <text class="lbl" x="602" y="370" text-anchor="end">直接</text>
+
+  <!-- 本人の操作（点線） -->
+  <path class="user" d="M500 242H560V164H648" marker-end="url(#arr)"/>
+  <path class="user" d="M508 258H648" marker-start="url(#arr)" marker-end="url(#arr)"/>
+
+  <!-- 凡例（図の下） -->
+  <g>
+    <path class="deliver" d="M24 658H56"/>
+    <text class="s" x="66" y="662.5">アプリのファイルの配信</text>
+    <path class="call" d="M24 684H56"/>
+    <text class="s" x="66" y="688.5">呼び出し（呼ぶ側 → 呼ばれる側）</text>
+    <path class="user" d="M24 710H56"/>
+    <text class="s" x="66" y="714.5">本人の操作（ブラウザの外へ）</text>
+  </g>
+</svg>
