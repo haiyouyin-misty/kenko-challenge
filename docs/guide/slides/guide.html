@@ -181,6 +181,27 @@
   }
   .meta { margin-top: 22px; padding: 13px 16px; border-radius: 10px; background: #fff; border: 1px solid var(--line); font-size: 14.5px; line-height: 1.75; color: var(--ink-2); }
   .meta b { color: var(--ink); }
+  /* 番号の代わりに短い名前を枠の右（表紙では「せってい」の横）に付ける（表紙の「メニュー」・2026-12-10） */
+  /* 表紙は緑が基調なので、枠と名前も緑で細く控えめにする（オレンジの番号の枠より目立たせない） */
+  .ring.tag {
+    border: 2px solid var(--brand);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+  }
+  /* 説明は写真の外（枠の中央の真上）に、札ではなく文字で置き、短い線で枠とつなぐ（アプリのボタンに見えないように） */
+  .ring.tag::after {
+    content: attr(data-label);
+    left: 50%; top: auto; bottom: calc(100% + 22px); transform: translateX(-50%);
+    white-space: nowrap;
+    width: auto; height: auto; padding: 0; border-radius: 0;
+    background: none; box-shadow: none; color: var(--brand-dark);
+    font: 700 15px/1.4 var(--font);
+  }
+  .ring.tag::before {
+    content: "";
+    position: absolute; left: 50%; bottom: calc(100% + 4px);
+    width: 2px; height: 16px; margin-left: -1px;
+    background: var(--brand);
+  }
 
   /* ---------- お礼（最後の 1 枚） ----------
      表紙と同じ紙の色・字・緑で、表紙と同じ高さの中心に「名前」と「お礼」をひとまとまりに置く。
@@ -245,7 +266,7 @@
         <b>記録：</b>自動で外部へ送信せず、見る方のブラウザの中だけに保存
       </div>
     </div>
-    <figure class="shot"><img src="../images/b01-home.png" alt="ホーム画面"></figure>
+    <figure class="shot"><img src="../images/b01-home.png" alt="ホーム画面"><span class="ring tag" data-label="メニュー" style="left:8.4%;top:0.4%;width:56%;height:7.2%"></span></figure>
   </div>
   <div class="ft"><span>画面はすべて架空のデモデータ（呼び名「サンプル」）で撮影しています</span><span>1 / 20</span></div>
 </section>
