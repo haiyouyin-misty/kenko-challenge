@@ -18,7 +18,7 @@ describe('審査用デモの帯', () => {
     const notice = screen.getByRole('complementary', { name: '審査用デモについて' })
     expect(notice).toHaveTextContent('審査用のデモです。')
     expect(notice).toHaveTextContent('すべて架空のデータです')
-    expect(notice).toHaveTextContent('どこにも送られません')
+    expect(notice).toHaveTextContent('記録はこのブラウザ内に保存され、アプリから外部へ自動送信されません。')
   })
 
   it('1 回押しただけでは戻らない。「やめる」で何も起きない', async () => {

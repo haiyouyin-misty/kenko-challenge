@@ -140,7 +140,7 @@ export function PeriodScreen() {
 
       <div className="mb-4">
         <GentleNotice emoji="🔒">
-          この記録はこの端末の中だけに保存され、どこにも送信されません。
+          この記録はブラウザ内に保存され、アプリから外部へ自動送信されません。
         </GentleNotice>
       </div>
 

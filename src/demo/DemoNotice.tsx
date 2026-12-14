@@ -58,7 +58,7 @@ export function DemoNotice({ preparation, onReset }: Props) {
           <p>
             <strong>審査用のデモです。</strong>表示されている記録は、すべて架空のデータです。
           </p>
-          <p>記録はこのブラウザの中だけに保存され、どこにも送られません。</p>
+          <p>記録はこのブラウザ内に保存され、アプリから外部へ自動送信されません。</p>
           {preparation === 'failed' && phase === 'idle' && (
             <p role="status" className="mt-1 font-bold">
               架空のデータを用意できませんでした。「架空のデータに戻す」を押すと、もう一度用意します。

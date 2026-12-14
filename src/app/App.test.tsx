@@ -1161,7 +1161,7 @@ describe('からだの記録（任意機能）', () => {
 
     await screen.findByRole('heading', { name: 'からだの記録' })
     expect(
-      screen.getByText('この記録はこの端末の中だけに保存され、どこにも送信されません。'),
+      screen.getByText('この記録はブラウザ内に保存され、アプリから外部へ自動送信されません。'),
     ).toBeInTheDocument()
     // 医学的な断定をしないことを画面上でも担保する
     expect(screen.getByText(/このアプリは体調を診断しません/)).toBeInTheDocument()
@@ -1216,7 +1216,12 @@ describe('設定画面', () => {
 
     expect(screen.getByText('テスト太郎')).toBeInTheDocument()
     expect(
-      screen.getByText('記録はこの端末の中だけに保存され、どこにも送信されません。'),
+      screen.getByText('記録はこのブラウザ内に保存され、アプリから外部へ自動送信されません。'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        '家族などと記録を自動で共有する機能はありません。週の報告文は、ご自身の操作でコピー・共有できます。',
+      ),
     ).toBeInTheDocument()
   })
 

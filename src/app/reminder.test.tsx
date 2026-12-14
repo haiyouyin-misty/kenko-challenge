@@ -203,7 +203,7 @@ describe('【§32 / §33】最初は OFF。自分で始めるまで何も送ら�
     await recordWalking(user)
     await openSettings()
     expect(screen.queryByRole('heading', { name: 'メールリマインド' })).toBeNull()
-    expect(screen.getByText('記録はこの端末の中だけに保存され、どこにも送信されません。')).toBeInTheDocument()
+    expect(screen.getByText('記録はこのブラウザ内に保存され、アプリから外部へ自動送信されません。')).toBeInTheDocument()
     expect(fetchSpy).not.toHaveBeenCalled()
     fetchSpy.mockRestore()
   }, 40000)

@@ -191,7 +191,7 @@ export function SettingsScreen() {
       <Card className="mb-4">
         <SectionTitle>バックアップ</SectionTitle>
         <p className="mb-3 text-base text-ink-700">
-          記録はこの端末の中だけに保存されています。念のため控えを取っておけます。
+          記録はこのブラウザ内に保存されています。念のため控えを取っておけます。
           別のアドレスや別の端末へ移るときにも、この控えを使います。
         </p>
 
@@ -233,7 +233,7 @@ export function SettingsScreen() {
         <ul className="space-y-2 text-base text-ink-700">
           <li className="flex gap-2">
             <span aria-hidden="true">🔒</span>
-            <span>記録はこの端末の中だけに保存され、どこにも送信されません。</span>
+            <span>記録はこのブラウザ内に保存され、アプリから外部へ自動送信されません。</span>
           </li>
           {reminder.available && (
             <li className="flex gap-2">
@@ -245,7 +245,9 @@ export function SettingsScreen() {
           )}
           <li className="flex gap-2">
             <span aria-hidden="true">🙈</span>
-            <span>記録を誰かに見せる機能はありません。見るのはご本人だけです。</span>
+            <span>
+              家族などと記録を自動で共有する機能はありません。週の報告文は、ご自身の操作でコピー・共有できます。
+            </span>
           </li>
           <li className="flex gap-2">
             <span aria-hidden="true">📵</span>
