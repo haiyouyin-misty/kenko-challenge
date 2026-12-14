@@ -2,11 +2,11 @@
 
 > ※本READMEは日本語で記載しています。ブラウザの自動翻訳が有効になっている場合は、原文表示に切り替えてご覧ください。
 >
-> This README is written in Japanese. If automatic translation is enabled, please view the original text.
+> This README is written in Japanese. If this notice is not in English, please switch to the original text.
 
-母が楽しく運動を続け、一度休んでも再開できるように作った Web アプリです。
-私が企画や要件の決定、実機での動作確認、改善の判断を担当し、Claude Code が技術設計案の作成とコード・テストの実装を担当しました。
-考えの壁打ちと、Claude Code への依頼文づくりには ChatGPT も使いました。
+母が楽しく運動を続け、休んだあともまた頑張りたいと思えるように開発した Web アプリです。
+私は企画や要件の決定・実機での動作確認・改善の判断を、Claude Code は技術設計案の作成とコード・テストの実装を担当しました。
+考えの壁打ちと Claude Code への依頼文づくりには、ChatGPT も使いました。
 
 | すぐに見る | URL |
 |---|---|
@@ -41,7 +41,7 @@ GitHubでPDFが表示されない場合は、PDFページ右上のダウンロ�
 
 ## 1. 開発の背景
 
-母のために作ったアプリです。誰の、どんな課題に向けて作ったかは次のとおりです。
+誰の、どんな課題に向けて開発したかは次のとおりです。
 
 <table>
 <thead><tr><th nowrap>項目</th><th>内容</th></tr></thead>
@@ -79,7 +79,7 @@ GitHubでPDFが表示されない場合は、PDFページ右上のダウンロ�
 
 ホームで「ウォーキング」の「30分」を押してみてください。「おかえりバッジ」の獲得画面が表示されます。「やった！」を押して閉じると、目標達成の10ptに加えて「おかえりボーナス +5pt」が付いたことを確認できます。
 
-※そのほかの試し方（「カレンダー」「登山」「運動をきめる」「控えからの復元」など）と、画面ごとの詳しい操作方法は、[画面で見るガイド（スライド20枚・PDF）](docs/guide/slides/kenko-challenge-guide.pdf)にまとめていますので、ご参照ください。
+そのほかの試し方（「カレンダー」「登山」「運動をきめる」「控えからの復元」など）や画面ごとの詳しい操作方法は、[画面で見るガイド（スライド20枚・PDF）](docs/guide/slides/kenko-challenge-guide.pdf)にまとめています。ぜひご覧ください。
 
 ## 3. 主な機能と実際の画面
 
@@ -93,7 +93,7 @@ GitHubでPDFが表示されない場合は、PDFページ右上のダウンロ�
 <tr><td nowrap>ポイント</td><td>運動が目標の時間に届くと、運動ごとに 10pt が貯まります。同じ日にウォーキングとトランポリンの両方が届くと、ボーナスの 5pt が加わり、カレンダーには 👑 が付きます。休み明けに戻ってきた日は、おかえりボーナスの 5pt も付きます。月曜から日曜の1週間に記録があり、甘いものを食べた日が2日以内なら、日曜以降に 20pt が付きます。</td></tr>
 <tr><td nowrap>ごほうび</td><td>貯めたポイントに応じて、自分で決めたごほうびを受け取れます。受け取っても、ポイントは減りません。</td></tr>
 <tr><td nowrap>バッジ</td><td>全22種で、積み重ねに応じて金・銀・銅の3段階があります。連続日数だけでなく合計日数や合計時間でも取れるので、休んだ日があっても集め続けられます。</td></tr>
-<tr><td nowrap>登山チャレンジ</td><td>登山を始めた日から貯めたポイントで、実在の山を登ります。1pt＝1m で、六甲山 931m → 雲取山 2,017m → 富士山 3,776m の順に挑戦します。休んでも山は下りず、いつでも続きから登れます。一緒に登るアバターは8種類から選べます。</td></tr>
+<tr><td nowrap>登山チャレンジ</td><td>登山開始日当日以降の記録に付いたポイントで、実在の山を登ります。1pt＝1m で、六甲山 931m → 雲取山 2,017m → 富士山 3,776m の順に挑戦します。休んでも山は下りず、いつでも続きから登れます。一緒に登るアバターは8種類から選べます。</td></tr>
 <tr><td nowrap>カレンダー</td><td>いずれかの運動が目標の時間に届いた日・目標に届かなくても少し運動した日・おやすみの日が、印で見分けられます。日付を押すと、その日の運動などの記録を確認・入力できます。</td></tr>
 <tr><td nowrap>運動と目標時間の設定</td><td>運動のメニューと1日の目標の時間を、母が自分で追加・変更できます。運動を消しても記録は残り、目標を変えても過去の日の判定とポイントは動きません。</td></tr>
 <tr><td nowrap>体調への配慮</td><td>疲れや不調、痛みがある日は運動を勧めず、体調を優先するよう伝えます。痛みがある日は、医療機関への相談も案内します。「今日はおやすみ」を選んで休んだ日も、連続日数に数えます。</td></tr>
@@ -105,7 +105,7 @@ GitHubでPDFが表示されない場合は、PDFページ右上のダウンロ�
 
 <br>
 
-以下は、主な機能を使ったときの画面の一例です。
+以下は主な機能を使ったときの画面です。
 
 | 1回押して記録した直後 | 休んだあとに戻ってきた日 | ごほうびとバッジ |
 |---|---|---|
@@ -124,7 +124,7 @@ GitHubでPDFが表示されない場合は、PDFページ右上のダウンロ�
 
 ## 4. 私が考え、決めたこと
 
-企画や仕様のうち、私が考えて決めたことと、その理由です。
+企画や仕様について私が考えて決めたことと、その理由です。
 
 <table>
 <thead><tr><th nowrap>決めたこと</th><th>なぜ・どういう形で</th></tr></thead>
@@ -147,7 +147,7 @@ GitHubでPDFが表示されない場合は、PDFページ右上のダウンロ�
 <thead><tr><th>私（企画・判断・検証）</th><th>Claude Code（設計案・実装・テスト）</th></tr></thead>
 <tbody>
 <tr><td valign="top"><ul>
-<li>母への聞き取りと、課題の仮説</li>
+<li>母へのヒアリングと、課題の仮説</li>
 <li>要件・仕様・優先順位と、やらないことの決定</li>
 <li>実機での確認と、仕上がりの受け入れ</li>
 <li>自分用カレンダーの利用</li>
@@ -169,7 +169,7 @@ GitHubでPDFが表示されない場合は、PDFページ右上のダウンロ�
 
 #### 6-1. 声を受けて改善したこと
 
-定期的に母へのヒアリングを行い、使いやすさを確かめています。以下は、その声を受けて改善した例です。
+定期的に母へのヒアリングを行い、使いやすさや改善の要望を確認しています。以下はその声を受けて改善した例です。
 
 <table>
 <thead><tr><th nowrap>改善したこと</th><th>きっかけと判断</th></tr></thead>
@@ -199,7 +199,7 @@ GitHubでPDFが表示されない場合は、PDFページ右上のダウンロ�
 <thead><tr><th nowrap>分類</th><th>採用</th></tr></thead>
 <tbody>
 <tr><td nowrap>画面</td><td>React 19 + TypeScript、Vite、Tailwind CSS v4、react-router-dom</td></tr>
-<tr><td nowrap>保存</td><td>IndexedDB（<code>idb</code>）— 健康の記録はここだけに保存（サーバーには置かない）</td></tr>
+<tr><td nowrap>保存</td><td>IndexedDB（<code>idb</code>）— 健康の記録はブラウザ内に保存（サーバーには置かない）</td></tr>
 <tr><td nowrap>PWA</td><td>vite-plugin-pwa（Workbox）— 一度オンラインで開き、ファイルの保存（キャッシュ）が済めば、電波が無くても開ける</td></tr>
 <tr><td nowrap>テスト</td><td>Vitest ＋ Testing Library ＋ fake-indexeddb</td></tr>
 <tr><td nowrap>配信</td><td>本番: Cloudflare Workers Static Assets ／ 審査用デモ: Cloudflare Pages（本番とは別のプロジェクト）</td></tr>
@@ -276,7 +276,7 @@ docs/guide/       審査用のスライド（PDF とその元の HTML）・画�
 
 #### 8-1. 課題
 
-利用者の数や、確かめた端末、自動の検査に、まだ足りないところがあります。
+利用者の範囲・実機検証・データ保護・自動検査などに課題が残っています。
 
 - **主な利用者は母1人**<br>私も自分用のカレンダーを使っていますが、母以外の利用者からはまだ十分なフィードバックを得られていません。
 
@@ -305,7 +305,7 @@ docs/guide/       審査用のスライド（PDF とその元の HTML）・画�
 
 #### 8-3. 今後
 
-母が運動を頑張る姿を見て、父からも「自分もこのアプリを使って運動を頑張りたい」という声がありました。今後は父をはじめ、ほかの人にも使ってもらい、その感想をもとに機能やデザインを改善していきます。その先の選択肢として、一般公開も考えています。
+母が運動を継続している姿を見て、父からも「自分もこのアプリを使って運動を頑張りたい」という声がありました。今後は父をはじめ、ほかの人にも使ってもらいながら、感想をもとに機能やデザインを改善していきます。その先の選択肢として、一般公開も考えています。
 
 #### 8-4. このリポジトリについて
 
@@ -326,7 +326,7 @@ docs/guide/       審査用のスライド（PDF とその元の HTML）・画�
 | [`src/domain/points.ts`](src/domain/points.ts)・[`points.test.ts`](src/domain/points.test.ts) | 保存のたびに、その日にあるべきポイントを記録から計算し直し、差分だけを反映する仕組み（`buildExpectedTransactions` / `reconcileTransactions`）、休み明けボーナス、繰り返し保存しても重複して付かないことのテスト。 |
 | [`src/data/localRepository.ts`](src/data/localRepository.ts) | 記録を保存してポイントを反映する流れ、控えの書き出し・読み込み、すべての記録を消す処理。 |
 | [`src/data/db.ts`](src/data/db.ts)・[`migrationV1.test.ts`](src/data/migrationV1.test.ts) ほか | 運動記録などの既存データを引き継ぐための、IndexedDB のデータ移行処理（v1→v7）とそのテスト。 |
-| [`src/domain/climb.ts`](src/domain/climb.ts) | 登った高さは保存せず、登山開始日以降のポイントから毎回計算する仕組み。 |
+| [`src/domain/climb.ts`](src/domain/climb.ts) | 登った高さは保存せず、登山開始日当日以降の記録に付いたポイントから毎回計算する仕組み。 |
 | [`src/domain/gamification.ts`](src/domain/gamification.ts) | 休み明けの声かけ、連続が途切れても「今日から」。 |
 | [`src/ui/components/ActivityInput.tsx`](src/ui/components/ActivityInput.tsx)・[`src/ui/screens/RecordScreen.tsx`](src/ui/screens/RecordScreen.tsx)・[`recordOneClickSave.test.tsx`](src/app/recordOneClickSave.test.tsx) | 目標に合わせた時間のボタン、同じボタンで取り消し、押した瞬間に保存される仕組みとテスト。 |
 | [`src/domain/person.ts`](src/domain/person.ts)・[`src/app/twoCalendars.test.tsx`](src/app/twoCalendars.test.tsx) | 2人目（開発者本人）の記録を、母の記録・ポイントと混ぜない仕組みとテスト。 |
