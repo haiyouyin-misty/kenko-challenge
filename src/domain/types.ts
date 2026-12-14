@@ -193,6 +193,14 @@ export interface DayRecord {
    * 運動の記録が無い日だけ「おやすみの日」🌿 になる（`isRestDay`）。
    */
   isLightMode: boolean
+  /**
+   * 運動の時間ボタンが、記録の無い日に新しく作った記録の目印（2026-12-14 から・任意）。
+   * 本人が保存する（「今日を記録する」・甘いものなど）と外れる。
+   * 運動を取り消して中身が空に戻ったとき、消してよいのはこの目印が `true` の記録だけ。
+   * 欄が無い記録（これまでの記録・古い控え）は、本人の記録として扱い消さない。
+   * データ層が付け外しする。画面からは渡さない。
+   */
+  createdByActivityButton?: true
   createdAt: string
   updatedAt: string
 }

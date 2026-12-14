@@ -18,6 +18,7 @@ import {
   sumPoints,
 } from '@/domain/points'
 import { evaluateBadges } from '@/domain/badges'
+import { isEmptyDayRecord } from '@/domain/achievement'
 import { DEFAULT_REWARDS } from '@/domain/rewards'
 import {
   activitiesForScoring,
@@ -79,6 +80,7 @@ import type {
   DateRange,
   HealthRepository,
   InitialSetup,
+  SaveDayRecordOptions,
   SaveDayRecordResult,
 } from './repository'
 
@@ -211,6 +213,8 @@ function normalizeDayRecord(record: DayRecord): DayRecord {
 interface ReconcileOutcome {
   records: DayRecord[]
   savedRecord: DayRecord | null
+  /** `removeIfEmpty` で、保存せずに消した（または作らなかった）空の記録 */
+  removedRecord: DayRecord | null
   totalPoints: number
   earnedTransactions: PointTransaction[]
   newBadges: BadgeId[]
@@ -245,6 +249,7 @@ async function runReconcile(
   db: HealthDB,
   userId: string,
   pending?: DayRecordInput,
+  options: SaveDayRecordOptions = {},
 ): Promise<ReconcileOutcome> {
   const tx = db.transaction(
     ['dayRecords', 'pointTransactions', 'userBadges', 'goalEvents', 'activitySettings'],
@@ -270,6 +275,7 @@ async function runReconcile(
   const scoring = activitiesForScoring(activities)
 
   let savedRecord: DayRecord | null = null
+  let removedRecord: DayRecord | null = null
 
   if (pending) {
     const existingRecord = await dayStore.index('byUserDate').get([userId, pending.date])
@@ -306,8 +312,33 @@ async function runReconcile(
         ? { ...withTargetSnapshot(merged.activityTargets, activities), ...refreshTodayTargets(activities) }
         : withTargetSnapshot(merged.activityTargets, activities)
 
-    savedRecord = normalizeDayRecord(merged)
-    await dayStore.put(savedRecord)
+    /* 「運動の時間ボタンが作った記録」の目印（2026-12-14）。
+       - 記録の無い日に運動ボタンで作ったとき … 付ける
+       - すでに目印のある日を運動ボタンで直したとき … そのまま
+       - それ以外（本人が保存した・目印の無い記録）… 外す／付けない
+       画面から渡された値は使わず、ここだけで決める。 */
+    const createdByActivityButton =
+      options.removeIfEmpty === true &&
+      (existingRecord ? existingRecord.createdByActivityButton === true : true)
+    if (createdByActivityButton) merged.createdByActivityButton = true
+    else delete merged.createdByActivityButton
+
+    const nextRecord = normalizeDayRecord(merged)
+
+    /* 運動の時間ボタンで取り消して、その日が「運動ボタンで作っただけ」の空の記録に戻ったなら、
+       空の記録を残さずに「記録する前」へ戻す（2026-12-14）。
+       空の記録が残ると、設定の「記録した日数」が増えたままになり、
+       記録の無い週では甘いもの週ボーナスまで付いてしまうため。
+       本人が保存した日・作られた経緯が分からない日（目印なし）は、中身が空でも消さない。
+       判定は保存庫の記録と合わせた、いま保存しようとしている形そのもので行う
+       （同じトランザクションの中なので、保存と判定のあいだに記録が変わらない）。 */
+    if (createdByActivityButton && isEmptyDayRecord(nextRecord)) {
+      if (existingRecord) await dayStore.delete(existingRecord.id)
+      removedRecord = nextRecord
+    } else {
+      savedRecord = nextRecord
+      await dayStore.put(savedRecord)
+    }
   }
 
   const records = (await dayStore.index('byUser').getAll(userId))
@@ -365,6 +396,7 @@ async function runReconcile(
   return {
     records: records.sort(byDateAsc),
     savedRecord,
+    removedRecord,
     totalPoints: sumPoints(allTransactions),
     earnedTransactions,
     newBadges,
@@ -529,16 +561,18 @@ export class LocalHealthRepository implements HealthRepository {
   async saveDayRecord(
     userId: string,
     input: DayRecordInput,
+    options: SaveDayRecordOptions = {},
   ): Promise<SaveDayRecordResult> {
     const db = await this.db()
-    const outcome = await runReconcile(db, userId, input)
+    const outcome = await runReconcile(db, userId, input, options)
+    const record = outcome.savedRecord ?? outcome.removedRecord
 
-    if (!outcome.savedRecord) {
+    if (!record) {
       throw new Error('記録を保存できませんでした')
     }
 
     return {
-      record: outcome.savedRecord,
+      record,
       todayPoints: getPointsForDate(outcome.allTransactions, input.date),
       totalPoints: outcome.totalPoints,
       earnedTransactions: outcome.earnedTransactions,

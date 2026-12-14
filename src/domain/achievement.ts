@@ -19,6 +19,7 @@ import {
   DEFAULT_TARGET_MINUTES,
   getActivityMinutes,
   isActivityGoalAchieved,
+  normalizeActivityMinutes,
   type AchievementRecord,
   type ActivityMinutesSource,
 } from './activities'
@@ -136,6 +137,38 @@ export function countsTowardContinuity(
   activities?: readonly GoalActivity[],
 ): boolean {
   return hasAnyActivity(record, activities) || record.isLightMode
+}
+
+/**
+ * その日の記録に、本人が入れたものが 1 つも無いか（2026-12-14）。
+ *
+ * 運動がすべて 0 分（消した運動も含む）で、甘いもの・体調・痛み・痛みのメモ・
+ * メモ・体重・おやすみのどれも初期値のままなら「空」。
+ * 目標時間の控え（`activityTargets`）は本人の入力ではないので見ない。
+ *
+ * 空かどうかを決めるだけで、記録を書き換えない。
+ * メモに空白だけが入っているときなど、少しでも迷う形は「空ではない」に倒す（消しすぎない）。
+ */
+export function isEmptyDayRecord(
+  record: ActivityMinutesSource &
+    Pick<
+      DayRecord,
+      'ateSweets' | 'condition' | 'hasPain' | 'painNote' | 'memo' | 'weight' | 'isLightMode'
+    >,
+): boolean {
+  const noActivity = Object.values(normalizeActivityMinutes(record)).every(
+    (minutes) => minutes === 0,
+  )
+  return (
+    noActivity &&
+    record.ateSweets === false &&
+    record.condition === null &&
+    record.hasPain === false &&
+    record.painNote === '' &&
+    record.memo === '' &&
+    record.weight === null &&
+    record.isLightMode === false
+  )
 }
 
 /**

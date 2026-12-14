@@ -43,7 +43,7 @@ import { getTotalActiveMinutes } from '@/domain/achievement'
 import { buildLifetimeTotals, buildSaveHighlight } from '@/domain/gamification'
 import type { PointReason } from '@/domain/types'
 import { localRepository } from '@/data/localRepository'
-import type { HealthRepository, InitialSetup } from '@/data/repository'
+import type { HealthRepository, InitialSetup, SaveDayRecordOptions } from '@/data/repository'
 import { AppDataContext, type AppData, type AppStatus, type SaveFeedback } from './appData'
 
 /** 「運動の目標に届いた」ことを表すポイント理由 */
@@ -228,7 +228,11 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
 
   const runSave = useCallback(
-    async (date: BusinessDate, patch: Partial<DayRecordInput>) => {
+    async (
+      date: BusinessDate,
+      patch: Partial<DayRecordInput>,
+      options: SaveDayRecordOptions = {},
+    ) => {
       const profile = latest.current.profile
       if (!profile) return
 
@@ -253,7 +257,11 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
             }
           : createEmptyDayRecordInput(date)
 
-        const result = await repository.saveDayRecord(profile.id, { ...base, ...patch })
+        const result = await repository.saveDayRecord(
+          profile.id,
+          { ...base, ...patch },
+          options,
+        )
 
         const loaded = await loadFor(profile)
         setState(loaded)
@@ -314,8 +322,8 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
    * 失敗した分は `feedback` で本人に伝わる。
    */
   const saveRecord = useCallback(
-    (date: BusinessDate, patch: Partial<DayRecordInput>) => {
-      const next = saveQueue.current.then(() => runSave(date, patch))
+    (date: BusinessDate, patch: Partial<DayRecordInput>, options?: SaveDayRecordOptions) => {
+      const next = saveQueue.current.then(() => runSave(date, patch, options))
       saveQueue.current = next.catch(() => undefined)
       return next
     },
@@ -332,14 +340,21 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
    *
    * 分数マップだけを更新し、旧フィールドはデータ層で書き写される。
    * 画面側が「どのフィールド名か」を知らなくて済むようにするための入口。
+   *
+   * 運動ボタンが作っただけの日を取り消して中身が空に戻ったときは、
+   * 空の記録を残さずに消す（`removeIfEmpty`・2026-12-14）。
+   * ほかの運動・甘いもの・体調・メモ・体重・おやすみが 1 つでも残っている日、
+   * 本人が保存した日、作られた経緯が分からない日は、これまでどおり残す。
    */
   const saveActivityMinutes = useCallback(
     async (date: BusinessDate, activityId: string, minutes: number) => {
       const existing = latest.current.records.find((record) => record.date === date)
       const current = normalizeActivityMinutes(existing ?? {})
-      await saveRecord(date, {
-        activityMinutes: { ...current, [activityId]: sanitizeMinutes(minutes) },
-      })
+      await saveRecord(
+        date,
+        { activityMinutes: { ...current, [activityId]: sanitizeMinutes(minutes) } },
+        { removeIfEmpty: true },
+      )
     },
     [saveRecord],
   )

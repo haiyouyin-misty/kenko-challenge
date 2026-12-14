@@ -33,8 +33,23 @@ import type {
   PersonName,
 } from '@/domain/person'
 
+/** 記録を保存するときの指定 */
+export interface SaveDayRecordOptions {
+  /**
+   * 運動の時間ボタンでの保存（取り消しを含む）だけが使う（2026-12-14）。
+   *
+   * - 記録の無い日に作る記録には、目印 `createdByActivityButton` を付ける
+   * - 目印のある日が保存したあとに空（`isEmptyDayRecord`）なら、保存せずにその日の記録を消す
+   * - 本人が保存した日・目印の無い日は、空でも消さない
+   *
+   * 判定は保存庫の中の記録と合わせた **保存する直前の形** で行う。
+   */
+  removeIfEmpty?: boolean
+}
+
 /** 記録を保存した結果。UI のお祝い表示に使う。 */
 export interface SaveDayRecordResult {
+  /** 保存した記録。`removeIfEmpty` で消したときは、保存しなかった空の形 */
   record: DayRecord
   /** その日に付いたポイント */
   todayPoints: number
@@ -290,7 +305,11 @@ export interface HealthRepository {
   /* ---- 日々の記録 ---- */
   getDayRecord(userId: string, date: BusinessDate): Promise<DayRecord | null>
   listDayRecords(userId: string, range?: DateRange): Promise<DayRecord[]>
-  saveDayRecord(userId: string, input: DayRecordInput): Promise<SaveDayRecordResult>
+  saveDayRecord(
+    userId: string,
+    input: DayRecordInput,
+    options?: SaveDayRecordOptions,
+  ): Promise<SaveDayRecordResult>
   deleteDayRecord(userId: string, date: BusinessDate): Promise<void>
 
   /* ---- 本人が決める運動 ---- */
