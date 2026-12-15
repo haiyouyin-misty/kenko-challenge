@@ -383,7 +383,7 @@
   </div>
   <div class="inline-points">
     <span><b class="n">1</b>自動のお祝いは、獲得した瞬間の1回だけ（開き直しても出ない）</span>
-    <span><b class="n">2</b>金・銀・銅はメダルの形と文字でも区別</span>
+    <span><b class="n">2</b>積み重ねた日数・時間などに応じて金・銀・銅に分け、メダルの形と文字でも区別</span>
     <span><b class="n">3</b>未獲得のバッジは「あと◯日」などと進み具合を表示</span>
   </div>
   <div class="why"><b>工夫：</b>全22種。連続日数だけでなく、合計日数・合計時間でも取れるので、休んだ日があっても集め続けられます。一度取ったバッジは、休んでも無くなりません。</div>
@@ -394,7 +394,7 @@
 <section class="slide">
   <div class="kicker">体験 2 ・ 見える化</div>
   <h1>カレンダーで「できた日」が一目で分かる</h1>
-  <p class="lead">試し方：メニューの「カレンダー」を開くと、今月の記録を確認できます。また、月の名前の左にある「‹」を押すと、前の月の記録も確認できます。</p>
+  <p class="lead">試し方：メニューの「カレンダー」を開き、日付を押すと、その日の記録画面が開きます。過去の記録の確認・追加・編集もできます。</p>
   <div class="main" style="grid-template-columns: 600px 1fr">
     <figure class="shot">
       <div class="frame">
@@ -412,7 +412,7 @@
         <li><b class="n">2</b><div><b>🌱</b> 少し運動したが、どの運動も目標に届かなかった日<span class="nw">（未達成としてゼロ扱いしない）</span></div></li>
         <li><b class="n">3</b><div><b>🌿</b> おやすみを選び、運動を記録しなかった日<span class="nw">（運動していなくても、連続日数に数える）</span></div></li>
         <li><b class="n">4</b><div>記録のない日は<b>何も出さない</b>（責める印は作らない）</div></li>
-        <li><b class="n">5</b><div><b>緑の枠</b>が「今日」。日付を押すと、その日の運動などの記録を<span class="nw">確認・入力できる</span></div></li>
+        <li><b class="n">5</b><div><b>緑の枠</b>が「今日」</div></li>
       </ol>
       <div class="why"><b>工夫：</b>いつ・どの運動をしたかがカレンダーだけで一目で分かるよう、記録の種類ごとの絵文字で表示しています。（<span class="nw">🚶 ウォーキング</span>・<span class="nw">⭐ トランポリン</span>・<span class="nw">🏋️ ダンベルトレーニング</span>・<span class="nw">🍰 甘いもの</span> など）</div>
     </div>
@@ -648,7 +648,7 @@
 <!-- ================================================================ 16 -->
 <section class="slide">
   <div class="kicker">安心して使うために</div>
-  <h1>記録はブラウザ内に保存し、控えがあれば別の端末へ引き継げる</h1>
+  <h1>記録はブラウザ内に保存し、バックアップがあれば別の端末へ引き継げる</h1>
   <p class="lead">試し方：メニューの「せってい」を開くと、この画面です。</p>
   <div class="main" style="grid-template-columns: 640px 1fr">
     <figure class="shot">
@@ -659,7 +659,7 @@
         <span class="ring" data-n="3" style="left:26.4%;top:82%;width:46%;height:18%"></span>
       </div>
       <figcaption class="legend">
-        <span class="row"><b class="n">1</b><span>いまの記録：このブラウザに保存されている記録の日数とポイント。控えを読み込んだあと、記録が戻ったかの目安になります。</span></span>
+        <span class="row"><b class="n">1</b><span>いまの記録：このブラウザに保存されている記録の日数とポイント。バックアップを読み込んだあと、記録が戻ったかの目安になります。</span></span>
         <span class="row"><b class="n">2</b><span>からだの記録（任意）：生理の期間・症状・メモを記録できます。最初は「使わない」で、「使う」を選ぶと「からだの記録をひらく」が表示されます。ポイント・バッジ・連続日数には影響しません。</span></span>
         <span class="row"><b class="n">3</b><span>バックアップ：記録を書き出す／書き出した記録を読み込む。<br>下には「すべての記録を消す」もあります。</span></span>
       </figcaption>
@@ -667,9 +667,9 @@
     <div class="flow">
       <div class="box"><b>利用者のブラウザ</b><br>記録・ポイント・バッジ・ごほうび・登山の開始日（IndexedDB）</div>
       <div class="arrow">↕ 書き出し・読み込み（使う人の操作）</div>
-      <div class="box"><b>控えファイル（JSON）</b><br>別の端末へ移すときに使う</div>
+      <div class="box"><b>バックアップファイル（JSON）</b><br>別の端末へ移すときに使う</div>
       <div class="box no">外部のサーバー・クラウド・分析ツール<br><b>→ 健康の記録を自動で送信しない</b><br>現在の本番・デモとも、スクリプトからの通信を制限する指定（CSP の<span class="nw"><code>connect-src 'none'</code></span>）を設定</div>
-      <div class="why" style="margin-top:4px"><b>備考：</b>端末の故障や破損に備えて、記録の控え（バックアップ）をいつでも書き出せるようにしました。控えを取っておけば、<span class="nw">積み重ねた記録</span>を別の端末へ引き継げます。</div>
+      <div class="why" style="margin-top:4px"><b>備考：</b>端末の故障や破損に備えて、記録のバックアップ（データの控え）をいつでも書き出せるようにしました。バックアップを取っておけば、<span class="nw">積み重ねた記録</span>を別の端末へ引き継げます。</div>
     </div>
   </div>
   <div class="ft"><span>画面は架空のデモデータです</span><span>16 / 20</span></div>
@@ -677,9 +677,9 @@
 
 <!-- ================================================================ 17（控えの試し方） -->
 <section class="slide">
-  <div class="kicker">安心して使うために ・ 控えの試し方</div>
-  <h1>控えを書き出して読み込めば、記録とポイントが戻る</h1>
-  <p class="lead">試し方：審査用デモでは、次の①〜⑤の順で、控えからの復元を試せます。</p>
+  <div class="kicker">安心して使うために ・ バックアップの試し方</div>
+  <h1>バックアップを書き出して読み込めば、記録とポイントが戻る</h1>
+  <p class="lead">試し方：審査用デモでは、次の①〜⑤の順で、バックアップからの復元を試せます。<span class="nw">試したあとは「架空のデータに戻す」で、最初の状態に戻せます。</span></p>
   <div class="main" style="grid-template-columns: 600px 1fr">
     <figure class="shot">
       <img src="../images/d01-demo-first-open.png" alt="審査用デモのホーム">
@@ -689,16 +689,16 @@
     </figure>
     <div>
       <ol class="points">
-        <li><b class="n">1</b><div>「ホーム」で運動の時間のボタン<span class="nw">（例：「ウォーキング」の「30分」）を押す</span></div></li>
+        <li><b class="n">1</b><div>「ホーム」で今日の運動などを記録する<span class="nw">（すでに記録している場合は不要）</span></div></li>
         <li><b class="n">2</b><div>「せってい」の「いまの記録」で日数とポイントを見てから、<span class="nw">「<b>記録を書き出す</b>」を押す</span></div></li>
-        <li><b class="n">3</b><div>画面の上の帯の「<b>架空のデータに戻す</b>」→「戻す」を押す<span class="nw">（①の記録が消える）</span></div></li>
+        <li><b class="n">3</b><div>画面の上の帯の「<b>架空のデータに戻す</b>」→「戻す」を押す<span class="nw">（今日の記録が消える）</span></div></li>
         <li><b class="n">4</b><div>「せってい」の「<b>書き出した記録を読み込む</b>」で、②のファイルを選ぶ</div></li>
-        <li><b class="n">5</b><div>「いまの記録」の日数とポイントが②と同じに戻り、「カレンダー」に①の記録があることを確かめる</div></li>
+        <li><b class="n">5</b><div>「いまの記録」の日数とポイントが②と同じに戻り、「カレンダー」に今日の記録があることを確かめる</div></li>
       </ol>
     </div>
   </div>
-  <div class="why"><b>別の端末へ移すとき：</b>②で書き出したファイルを移し、移した先で④を行います。③は審査用デモで復元を試すための操作で、通常の引き継ぎには要りません。</div>
-  <div class="why"><b>注意：</b>読み込む前に付けた記録は、読み込んだあとに表示されないことがあります。移した先では、記録を付ける前に読み込んでください。<br>試したあとは、もう一度「架空のデータに戻す」を押すと、最初の状態に戻せます。</div>
+  <div class="why"><b>別の端末へ移すとき：</b>②で書き出したバックアップファイルを移し、移した先で④を行います。③は審査用デモで復元を試すための操作で、通常の引き継ぎには要りません。</div>
+  <div class="why"><b>注意：</b>バックアップファイルを読み込むと、読み込み先の同じ日付の記録などが上書きされる場合があります。<br>先に付けた記録は、表示されなくなることもあります。端末を移すときは記録を始める前に読み込み、すでに記録がある場合は先にバックアップを書き出してください。</div>
   <div class="ft"><span>画面は架空のデモデータです</span><span>17 / 20</span></div>
 </section>
 
@@ -741,7 +741,7 @@
     <tr><td>休み明けは責めずに迎え、戻った日にボーナスを付ける。</td><td><code>src/domain/gamification.ts</code><br><code>src/domain/points.ts</code></td></tr>
     <tr><td>登った高さは保存せず、登山開始日当日以降の記録に付いたポイントから計算する。<span class="nw">（ごほうびを受け取っても下りない）</span></td><td><code>src/domain/climb.ts</code></td></tr>
     <tr><td>2人の記録を混ぜない。<span class="nw">（私の記録は母のポイント・バッジに入らない）</span></td><td><code>src/app/twoCalendars.test.tsx</code></td></tr>
-    <tr><td>記録は端末のブラウザに保存。控えの書き出し・読み込みと、全記録の消去ができる。</td><td><code>src/data/localRepository.ts</code></td></tr>
+    <tr><td>記録は端末のブラウザに保存。バックアップの書き出し・読み込みと、全記録の消去ができる。</td><td><code>src/data/localRepository.ts</code></td></tr>
     <tr><td>1回押すだけで記録し、同じボタンをもう一度押すと取り消せる。</td><td><code>src/ui/components/ActivityInput.tsx</code><br><code>src/app/recordOneClickSave.test.tsx</code></td></tr>
     <tr><td>「失敗」「サボり」など、責める言葉を使わない。</td><td><code>src/ui/tone.test.ts</code></td></tr>
   </table>
