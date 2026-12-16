@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { differenceInDays, startOfWeek, todayJst } from '@/domain/date'
 import type { BusinessDate } from '@/domain/date'
-import { createEmptyDayRecordInput } from '@/domain/types'
 import type {
   ActivitySetting,
   AppSettings,
@@ -15,7 +14,6 @@ import type {
 } from '@/domain/types'
 import {
   listVisibleActivities,
-  normalizeActivityMinutes,
   sanitizeMinutes,
   validateActivityName,
   validateTargetMinutes,
@@ -225,43 +223,30 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
      同じ操作が 2 回流れても結果は同じになる（CLAUDE.md §4）。
      ここを変えるときも、二重取得の防止は reconcile 側で担保すること。
      ────────────────────────────────────────────── */
-  const saveQueue = useRef<Promise<void>>(Promise.resolve())
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve())
 
   const runSave = useCallback(
     async (
       date: BusinessDate,
       patch: Partial<DayRecordInput>,
       options: SaveDayRecordOptions = {},
-    ) => {
+    ): Promise<boolean> => {
       const profile = latest.current.profile
-      if (!profile) return
+      if (!profile) return false
 
       setSaving(true)
+      let saved = false
       try {
-        const existing = latest.current.records.find((record) => record.date === date)
-        const base: DayRecordInput = existing
-          ? {
-              date: existing.date,
-              activityMinutes: normalizeActivityMinutes(existing),
-              activityTargets: existing.activityTargets,
-              walkingMinutes: existing.walkingMinutes,
-              trampolineMinutes: existing.trampolineMinutes,
-              dumbbellMinutes: existing.dumbbellMinutes,
-              ateSweets: existing.ateSweets,
-              condition: existing.condition,
-              hasPain: existing.hasPain,
-              painNote: existing.painNote,
-              memo: existing.memo,
-              weight: existing.weight,
-              isLightMode: existing.isLightMode,
-            }
-          : createEmptyDayRecordInput(date)
-
+        /* **変えた欄だけ** を渡す（2026-12-16）。この画面が覚えている 1 日ぶんを土台にしない。
+           別のタブで保存されたあとには古くなっていて、そのまま書くと、
+           別のタブで入れた運動やメモが消えるため。
+           土台には、保存のときにデータ層が読む最新の記録が使われる。 */
         const result = await repository.saveDayRecord(
           profile.id,
-          { ...base, ...patch },
+          { ...patch, date },
           options,
         )
+        saved = true
 
         const loaded = await loadFor(profile)
         setState(loaded)
@@ -301,16 +286,24 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
           highlight,
         })
       } catch {
-        feedbackCounter.current += 1
-        setFeedback({
-          id: feedbackCounter.current,
-          message: '保存できませんでした。もう一度お試しください。',
-          earnedPoints: 0,
-          newBadges: [],
-        })
+        if (saved) {
+          /* 保存はできていて、画面の読み直しだけが失敗した。
+             「保存できませんでした」と言うと、入れ直してしまうため、
+             ほかの保存のあと（`reload`）と同じ「読み込めませんでした」の画面で伝える。 */
+          setStatus('error')
+        } else {
+          feedbackCounter.current += 1
+          setFeedback({
+            id: feedbackCounter.current,
+            message: '保存できませんでした。もう一度お試しください。',
+            earnedPoints: 0,
+            newBadges: [],
+          })
+        }
       } finally {
         setSaving(false)
       }
+      return saved
     },
     [loadFor, repository],
   )
@@ -320,6 +313,7 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
    *
    * 途中で 1 つ失敗しても、後ろに並んでいる保存は止めない。
    * 失敗した分は `feedback` で本人に伝わる。
+   * 戻り値は、保存できたかどうか（失敗したときに、書いた内容を画面に残すために使う）。
    */
   const saveRecord = useCallback(
     (date: BusinessDate, patch: Partial<DayRecordInput>, options?: SaveDayRecordOptions) => {
@@ -348,11 +342,10 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
    */
   const saveActivityMinutes = useCallback(
     async (date: BusinessDate, activityId: string, minutes: number) => {
-      const existing = latest.current.records.find((record) => record.date === date)
-      const current = normalizeActivityMinutes(existing ?? {})
+      // ほかの運動の分数は渡さない（渡さなければ、保存庫にある最新の分数が残る）
       await saveRecord(
         date,
-        { activityMinutes: { ...current, [activityId]: sanitizeMinutes(minutes) } },
+        { activityMinutes: { [activityId]: sanitizeMinutes(minutes) } },
         { removeIfEmpty: true },
       )
     },
@@ -391,6 +384,9 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
       activityId: string,
       patch: { name?: string; targetMinutes?: number },
     ): Promise<string | null> => {
+      const profile = latest.current.profile
+      if (!profile) return '設定を変えられませんでした。もう一度お試しください。'
+
       if (patch.name !== undefined) {
         const nameError = validateActivityName(
           patch.name,
@@ -405,7 +401,7 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
       }
 
       try {
-        await repository.updateActivity(activityId, patch)
+        await repository.updateActivity(activityId, patch, profile.id)
         await reload()
         return null
       } catch {
@@ -535,7 +531,21 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
   )
 
   /**
-   * 2 人目の、その日の記録を置き換える。
+   * 保存したあとに、2 人目の記録を読み直す。
+   * 保存はもうできているので、失敗しても「保存できませんでした」とは言わず、
+   * 読み込みの失敗として伝える（`runSave` と同じ）。
+   */
+  const refreshPersonRecords = useCallback(async () => {
+    try {
+      const personRecords = await repository.listPersonRecords(SECOND_PERSON_ID)
+      setState((previous) => ({ ...previous, personRecords }))
+    } catch {
+      setStatus('error')
+    }
+  }, [repository])
+
+  /**
+   * 2 人目の、その日の記録を書き換える（渡した欄だけが変わる）。
    *
    * ⚠️ 知らない持ち主のときは repository が断る。
    * ここで 1 人目へ倒して保存すると、記録が混ざる事故になる。
@@ -548,33 +558,33 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
     ) => {
       try {
         await repository.savePersonRecord(personId, date, patch)
-        const personRecords = await repository.listPersonRecords(SECOND_PERSON_ID)
-        setState((previous) => ({ ...previous, personRecords }))
-        return null
       } catch {
         return '保存できませんでした。もう一度お試しください。'
       }
+      await refreshPersonRecords()
+      return null
     },
-    [repository],
+    [refreshPersonRecords, repository],
   )
 
   const deletePersonRecord = useCallback(
     async (personId: PersonId, date: BusinessDate) => {
       try {
         await repository.deletePersonRecord(personId, date)
-        const personRecords = await repository.listPersonRecords(SECOND_PERSON_ID)
-        setState((previous) => ({ ...previous, personRecords }))
-        return null
       } catch {
         return '保存できませんでした。もう一度お試しください。'
       }
+      await refreshPersonRecords()
+      return null
     },
-    [repository],
+    [refreshPersonRecords, repository],
   )
 
   const archiveActivity = useCallback(
     async (activityId: string) => {
-      await repository.archiveActivity(activityId)
+      const profile = latest.current.profile
+      if (!profile) return
+      await repository.archiveActivity(activityId, profile.id)
       await reload()
     },
     [reload, repository],
@@ -582,7 +592,9 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
 
   const restoreActivity = useCallback(
     async (activityId: string) => {
-      await repository.restoreActivity(activityId)
+      const profile = latest.current.profile
+      if (!profile) return
+      await repository.restoreActivity(activityId, profile.id)
       await reload()
     },
     [reload, repository],

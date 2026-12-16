@@ -13,8 +13,8 @@ import type { ActivityFields } from './achievement'
 import {
   DAILY_GOAL_MINUTES,
   getTotalActiveMinutes,
-  isRestDay,
   needsBodyCare,
+  shouldPrioritizeRest,
 } from './achievement'
 import {
   buildActivityProgressMessage,
@@ -192,11 +192,12 @@ const DEFAULT_MISSION_ACTIVITIES: readonly MissionActivity[] = ACTIVITY_DEFINITI
 /**
  * 今日のミッション。
  *
- * - おやすみの日（本人がおやすみを選び、運動の記録が無い日）は、
- *   運動のミッションを出さず「ゆっくり休む」にする（2026-12-01）。
- *   休むと決めた日に「少し動く」を並べると、休むことを否定してしまうため
- * - おやすみを選んだあとに少し動いた日と、体調が悪い日は、
- *   これまでどおり「できる範囲で少し動く」の軽い内容にする
+ * - 休むことを優先する日（本人がおやすみを選んだ日・体調が悪い日・痛みがある日）で、
+ *   まだ運動の記録が無いあいだは、運動のミッションを出さず「ゆっくり休む」にする
+ *   （おやすみは 2026-12-01、体調・痛みは 2026-12-16 から）。
+ *   「無理せず休みましょう」と伝えながら「少し動く」を並べると、言っていることが食い違うため
+ * - そういう日に本人が少し動いたときは、「できる範囲で少し動く」を済みにして、
+ *   動いたことをそのまま認める
  *
  * 達成できていない項目も「⬜」で並ぶだけにして、
  * できなかったことを言葉で指摘しない。
@@ -212,7 +213,7 @@ export function buildMissions(
   const list = activities ?? DEFAULT_MISSION_ACTIVITIES
   const totalMinutes = record ? getTotalActiveMinutes(record, list) : 0
 
-  if (record && isRestDay(record, list)) {
+  if (record && totalMinutes === 0 && shouldPrioritizeRest(record, list)) {
     return [
       { id: 'rest', label: 'ゆっくり休む', done: true },
       { id: 'record', label: '今日を記録する', done: hasSavedToday },

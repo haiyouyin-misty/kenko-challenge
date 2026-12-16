@@ -118,9 +118,14 @@ export function PersonRecordScreen() {
       return
     }
     setSaving(true)
-    /* 4 項目をそろえて渡す。渡した欄だけが変わる仕組みなので、
-       ここで渡していない欄が消えることはない。 */
-    const error = await savePersonRecord(personId, date, values)
+    /* **この画面で変えた項目だけ** を渡す（2026-12-16）。渡した欄だけが変わる仕組みなので、
+       変えていない項目は、保存庫にある最新の内容（別のタブで入れた分など）が残る。 */
+    const before = personDayValues(saved)
+    const patch: Partial<PersonDayValues> = {}
+    for (const key of Object.keys(values) as (keyof PersonDayValues)[]) {
+      if (values[key] !== before[key]) patch[key] = values[key]
+    }
+    const error = await savePersonRecord(personId, date, patch)
     setSaving(false)
     if (error) {
       setMessage(error)

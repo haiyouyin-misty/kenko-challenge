@@ -26,7 +26,8 @@ export function ActivitiesScreen() {
   } = useAppData()
   const navigate = useNavigate()
 
-  const [editingId, setEditingId] = useState<string | null>(null)
+  /** 変えている運動の、**開いたときの内容** */
+  const [editing, setEditing] = useState<ActivitySetting | null>(null)
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
   /* 案内。うまくいったときと、できなかったときで見た目を変える。
      色だけで区別させないよう、文言そのものにも違いを持たせる。 */
@@ -83,20 +84,23 @@ export function ActivitiesScreen() {
 
           {visibleActivities.map((activity) => (
             <div key={activity.id} className="mb-3">
-              {editingId === activity.id ? (
+              {editing?.id === activity.id ? (
                 <ActivityForm
                   heading={`${activity.name} を変える`}
-                  initialName={activity.name}
-                  initialMinutes={activity.targetMinutes}
+                  initialName={editing.name}
+                  initialMinutes={editing.targetMinutes}
                   submitLabel="保存する"
-                  onCancel={() => setEditingId(null)}
+                  onCancel={() => setEditing(null)}
                   onSubmit={async (name, minutes) => {
+                    /* **開いたときから変えた欄だけ** を渡す（2026-12-16）。
+                       変えていない欄まで渡すと、別のタブで変えた名前や目標時間を、
+                       開いたときの古い値に戻してしまう。 */
                     const error = await updateActivity(activity.id, {
-                      name,
-                      targetMinutes: minutes,
+                      ...(name === editing.name ? {} : { name }),
+                      ...(minutes === editing.targetMinutes ? {} : { targetMinutes: minutes }),
                     })
                     if (!error) {
-                      setEditingId(null)
+                      setEditing(null)
                       setNotice({ tone: 'ok', text: `「${name}」を保存しました` })
                     }
                     return error
@@ -107,7 +111,7 @@ export function ActivitiesScreen() {
                   activity={activity}
                   confirming={confirmingId === activity.id}
                   onEdit={() => {
-                    setEditingId(activity.id)
+                    setEditing(activity)
                     setConfirmingId(null)
                     setNotice(null)
                   }}

@@ -139,8 +139,14 @@ export function buildGoalProgress(
 /**
  * 目標日と積み重ねを、前向きな一文にまとめる。
  * 体重や不足分には触れない。
+ *
+ * `needsRest` … 今日が休むことを優先する日か（`shouldPrioritizeRest`）。
+ * その日は「今日から始めましょう」と誘わない。残りの日数と積み重ねはそのまま伝える。
  */
-export function formatGoalEncouragement(progress: GoalProgress): string {
+export function formatGoalEncouragement(
+  progress: GoalProgress,
+  needsRest = false,
+): string {
   if (progress.isToday) {
     return `今日は${progress.goal.title}の日です。ここまで${progress.achievementDays}日 積み重ねました`
   }
@@ -148,7 +154,9 @@ export function formatGoalEncouragement(progress: GoalProgress): string {
     return `${progress.goal.title}まで ${progress.achievementDays}日 積み重ねました`
   }
   if (progress.achievementDays === 0) {
-    return `${progress.goal.title}まで あと${progress.daysUntil}日。今日から少しずつ始めましょう`
+    return needsRest
+      ? `${progress.goal.title}まで あと${progress.daysUntil}日。今日は休んで大丈夫です`
+      : `${progress.goal.title}まで あと${progress.daysUntil}日。今日から少しずつ始めましょう`
   }
   return `${progress.goal.title}まで あと${progress.daysUntil}日。ここまで${progress.achievementDays}日 積み重ねています`
 }

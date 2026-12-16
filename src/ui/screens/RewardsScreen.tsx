@@ -37,15 +37,15 @@ const SUGGESTIONS: readonly { title: string; requiredPoints: number }[] = [
 ] as const
 
 interface DraftState {
-  /** 編集中のご褒美の id。新規追加なら null。 */
-  editingId: string | null
+  /** 編集中のご褒美の、**開いたときの内容**。新規追加なら null。 */
+  original: Reward | null
   title: string
   points: string
   description: string
 }
 
 const EMPTY_DRAFT: DraftState = {
-  editingId: null,
+  original: null,
   title: '',
   points: '',
   description: '',
@@ -124,7 +124,7 @@ export function RewardsScreen() {
 
   const openEditForm = (reward: Reward) => {
     setDraft({
-      editingId: reward.id,
+      original: reward,
       title: reward.title,
       points: String(reward.requiredPoints),
       description: reward.description,
@@ -149,21 +149,27 @@ export function RewardsScreen() {
 
     setSaving(true)
     try {
-      const existing = draft.editingId
-        ? rewards.find((reward) => reward.id === draft.editingId)
-        : null
-
-      await localRepository.saveReward({
-        id: existing?.id ?? createId(),
-        userId: profile.id,
-        title: candidate.title,
-        requiredPoints: candidate.requiredPoints,
-        description: candidate.description,
-        redeemed: existing?.redeemed ?? false,
-        redeemedAt: existing?.redeemedAt ?? null,
-        createdAt: existing?.createdAt ?? nowIso(),
-        updatedAt: nowIso(),
-      })
+      const { original } = draft
+      if (original) {
+        /* **開いたときから変えた欄だけ** を保存する（2026-12-16）。
+           いまの一覧ではなく「開いたとき」と比べる。一覧と比べると、
+           入力しているあいだに別のタブで変えた欄まで、入力欄に残った古い値で戻してしまう。
+           受け取りの印も渡さない（別のタブで受け取っていれば、そのまま残る）。 */
+        const changed = (['title', 'requiredPoints', 'description'] as const).filter(
+          (key) => candidate[key] !== original[key],
+        )
+        await localRepository.saveReward({ ...original, ...candidate }, changed)
+      } else {
+        await localRepository.saveReward({
+          id: createId(),
+          userId: profile.id,
+          ...candidate,
+          redeemed: false,
+          redeemedAt: null,
+          createdAt: nowIso(),
+          updatedAt: nowIso(),
+        })
+      }
       await reload()
       closeForm()
     } catch {
@@ -183,11 +189,10 @@ export function RewardsScreen() {
     setSaving(true)
     setActionError(null)
     try {
-      await localRepository.saveReward({
-        ...reward,
-        redeemed,
-        redeemedAt: redeemed ? nowIso() : null,
-      })
+      await localRepository.saveReward(
+        { ...reward, redeemed, redeemedAt: redeemed ? nowIso() : null },
+        ['redeemed', 'redeemedAt'],
+      )
       await reload()
     } catch {
       // 受け取りの印が付かなかったことを伝える。
@@ -375,10 +380,10 @@ export function RewardsScreen() {
           {showForm ? (
             <Card className="mb-6">
               <SectionTitle>
-                {draft.editingId ? 'ごほうびを変える' : 'ごほうびを追加'}
+                {draft.original ? 'ごほうびを変える' : 'ごほうびを追加'}
               </SectionTitle>
 
-              {draft.editingId === null && (
+              {draft.original === null && (
                 <>
                   <p className="mb-2 text-base text-ink-700">
                     例から選ぶこともできます（あとから変えられます）
@@ -463,7 +468,7 @@ export function RewardsScreen() {
                 disabled={saving}
                 className="btn btn-primary mb-2 w-full"
               >
-                {draft.editingId ? 'この内容にする' : '追加する'}
+                {draft.original ? 'この内容にする' : '追加する'}
               </button>
               <button
                 type="button"

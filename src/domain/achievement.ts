@@ -191,6 +191,21 @@ export function isRestDay(
   return record.isLightMode && !hasAnyActivity(record, activities)
 }
 
+/**
+ * 休むことを優先する日か（2026-12-16）。
+ * 体調・痛みへの配慮が必要な日（`needsBodyCare`）と、
+ * 本人が運動をせずに「おやすみ」にした日（`isRestDay`）。
+ *
+ * この日は、どの画面でも **運動へ誘う言葉を出さない**（CLAUDE.md §9）。
+ * 入力や表示そのものは止めない。変えるのは言葉だけ。
+ */
+export function shouldPrioritizeRest(
+  record: ActivityFields & Pick<DayRecord, 'isLightMode' | 'condition' | 'hasPain'>,
+  activities?: readonly GoalActivity[],
+): boolean {
+  return needsBodyCare(record) || isRestDay(record, activities)
+}
+
 /** 目標を達成した運動の数。ミッション表示などに使う。 */
 export function countAchievedGoals(
   record: ActivityFields,

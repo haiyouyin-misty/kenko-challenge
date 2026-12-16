@@ -98,10 +98,14 @@ export interface AppData {
   /** 保存中かどうか（ボタンの二重押し防止） */
   saving: boolean
 
-  /** 今日の記録を部分的に更新して保存する */
-  saveToday: (patch: Partial<DayRecordInput>) => Promise<void>
-  /** 任意の日の記録を保存する */
-  saveRecord: (date: BusinessDate, patch: Partial<DayRecordInput>) => Promise<void>
+  /**
+   * 今日の記録を部分的に更新して保存する。**本人が変えた欄だけを渡す**
+   * （渡さなかった欄は、別のタブで保存した分も含めて最新の内容が残る）。
+   * 戻り値は保存できたかどうか。失敗したことは `feedback` でも本人に伝わる。
+   */
+  saveToday: (patch: Partial<DayRecordInput>) => Promise<boolean>
+  /** 任意の日の記録を保存する。渡し方と戻り値は `saveToday` と同じ */
+  saveRecord: (date: BusinessDate, patch: Partial<DayRecordInput>) => Promise<boolean>
   /** ある運動の、その日の分数を保存する */
   saveActivityMinutes: (
     date: BusinessDate,

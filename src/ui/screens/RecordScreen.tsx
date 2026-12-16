@@ -63,17 +63,17 @@ function draftFromRecord(record: DayRecord | null): Draft {
 }
 
 /**
- * 書きかけの欄と、それが「どの日の・本人が手を入れたものか」。
+ * 本人が **手を入れた欄だけ** を、「どの日の書きかけか」と一緒に持つ（2026-12-16）。
  *
- * 運動を保存すると記録（existingRecord）が新しくなる。
- * そのたびに記録から作り直すと、**まだ保存していない体調・メモなどが消える**。
- * そこで、本人が 1 つでも手を入れた欄があれば作り直さない（`touched`）。
- * 日付が変わったとき（別の日を開いたとき）だけは、その日の記録から作り直す。
+ * - 手を入れた欄 … 運動を保存して記録（existingRecord）が新しくなっても、書きかけのまま残す
+ * - 手を入れていない欄 … いつも記録の内容をそのまま見せ、保存のときも渡さない
+ *
+ * 手を入れていない欄まで保存に渡すと、別のタブで書いたメモや体重を、
+ * この画面が覚えている古い値で消してしまうため。
  */
 interface DraftState {
   date: BusinessDate
-  touched: boolean
-  values: Draft
+  edits: Partial<Draft>
 }
 
 /**
@@ -104,35 +104,28 @@ export function RecordScreen() {
   const dayWord = isToday ? '今日' : 'この日'
   const existingRecord = records.find((record) => record.date === targetDate) ?? null
 
-  const [draftState, setDraftState] = useState<DraftState>(() => ({
-    date: targetDate,
-    touched: false,
-    values: draftFromRecord(existingRecord),
-  }))
-  const draft = draftState.values
+  const [draftState, setDraftState] = useState<DraftState>({ date: targetDate, edits: {} })
+  // 別の日を開いた直後の描画でも、前の日の書きかけを見せない
+  const edits = draftState.date === targetDate ? draftState.edits : {}
+  const draft: Draft = { ...draftFromRecord(existingRecord), ...edits }
   const [weightError, setWeightError] = useState<string | null>(null)
 
   const memoId = useId()
   const weightId = useId()
   const painNoteId = useId()
 
-  /* 保存済みの記録を読み込む。
-     - 別の日を開いた → その日の記録から作り直す
-     - 同じ日で、本人がまだ何も書いていない → 記録に合わせる（読み込みが遅れた場合など）
-     - 同じ日で、本人が書きかけ → **作り直さない**（運動を保存しても書きかけが消えない） */
+  /* 別の日を開いたら、書きかけは捨てる。
+     残しておくと、元の日に戻ったときに、忘れていた書きかけが戻ってきてしまう。 */
   useEffect(() => {
     setDraftState((previous) =>
-      previous.date === targetDate && previous.touched
-        ? previous
-        : { date: targetDate, touched: false, values: draftFromRecord(existingRecord) },
+      previous.date === targetDate ? previous : { date: targetDate, edits: {} },
     )
-  }, [existingRecord, targetDate])
+  }, [targetDate])
 
   const update = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraftState((previous) => ({
       ...previous,
-      touched: true,
-      values: { ...previous.values, [key]: value },
+      edits: { ...previous.edits, [key]: value },
     }))
   }
 
@@ -166,18 +159,25 @@ export function RecordScreen() {
     }
     setWeightError(null)
 
-    /* 運動の分数は渡さない（押した瞬間に保存済み）。
-       渡さなければ、保存のときに記録にある最新の分数がそのまま残る。 */
-    await saveRecord(targetDate, {
-      ateSweets: draft.ateSweets,
-      condition: draft.condition,
-      hasPain: draft.hasPain,
-      painNote: draft.painNote.trim(),
-      memo: draft.memo.trim(),
-      weight,
-      isLightMode: draft.isLightMode,
-    })
+    /* **手を入れた欄だけ** を渡す。渡さなかった欄は、保存のときに
+       記録にある最新の内容がそのまま残る（運動の分数も同じ。押した瞬間に保存済み）。
+       何も変えずに押したときも、本人が記録した日として保存する。 */
+    const { weightText, ...changed } = edits
+    if (changed.painNote !== undefined) changed.painNote = changed.painNote.trim()
+    if (changed.memo !== undefined) changed.memo = changed.memo.trim()
+    const saved = await saveRecord(
+      targetDate,
+      weightText === undefined ? changed : { ...changed, weight },
+    )
 
+    // 保存できなかったときは画面を移らない（書いた内容を残して、もう一度押せるように）
+    if (!saved) return
+    /* 保存できた欄は、もう書きかけではない。戻る先が無くてこの画面に残ったときに、
+       次の保存で同じ欄をもう一度書いてしまわないよう、空に戻す
+       （保存を待つあいだに書き足していたら、そのまま残す）。 */
+    setDraftState((previous) =>
+      previous.edits === edits ? { date: targetDate, edits: {} } : previous,
+    )
     navigate(-1)
   }
 
@@ -220,8 +220,8 @@ export function RecordScreen() {
                     activity.name,
                     minutes,
                     target,
-                    // 痛み・体調不良の日は運動を促さない（CLAUDE.md §9）
-                    care.shouldRest,
+                    // 痛み・体調不良・おやすみの日は運動を促さない（CLAUDE.md §9）
+                    care.shouldRest || (draft.isLightMode && !hasSavedActivity),
                   )}
                   achieved={minutes >= target}
                   // 保存中は押せない（ホームと同じ）

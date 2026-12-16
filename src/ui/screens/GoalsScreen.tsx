@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from 'react'
 import { Plus, Star, Trash2 } from 'lucide-react'
+import { shouldPrioritizeRest } from '@/domain/achievement'
 import { formatJapaneseDateWithYear, isValidBusinessDate, todayJst } from '@/domain/date'
 import type { BusinessDate } from '@/domain/date'
 import {
@@ -43,7 +44,7 @@ const GOAL_TYPES: GoalEventType[] = [
  * 積み重ねてきた事実を見せることが目的。
  */
 export function GoalsScreen() {
-  const { profile, goals, records, today, reload } = useAppData()
+  const { profile, goals, records, today, todayRecord, activities, reload } = useAppData()
 
   const [showForm, setShowForm] = useState(false)
   const [title, setTitle] = useState('健康診断')
@@ -71,7 +72,8 @@ export function GoalsScreen() {
       [...goals]
         .sort((a, b) => (a.date < b.date ? -1 : 1))
         .map((goal) => {
-          const progress = buildGoalProgress(goal, records, today)
+          // 運動の設定を渡さないと、本人が足した運動の日が数えられず、ホームの日数とずれる
+          const progress = buildGoalProgress(goal, records, today, activities)
           return {
             goal,
             progress,
@@ -80,8 +82,10 @@ export function GoalsScreen() {
             ),
           }
         }),
-    [goals, records, today],
+    [activities, goals, records, today],
   )
+  // 体調が悪い日・痛みがある日・おやすみの日は、ここでも運動へ誘わない
+  const needsRest = todayRecord ? shouldPrioritizeRest(todayRecord, activities) : false
 
   const resetForm = () => {
     setTitle('健康診断')
@@ -133,7 +137,8 @@ export function GoalsScreen() {
     setSaving(true)
     setActionError(null)
     try {
-      await localRepository.saveGoalEvent({ ...goal, isPrimary: true })
+      // 変えるのは「ホームに表示」の印だけ。名前や日付は、保存庫にある最新のものを残す
+      await localRepository.saveGoalEvent({ ...goal, isPrimary: true }, ['isPrimary'])
       await reload()
     } catch {
       setActionError(ERROR_MESSAGES.saveFailed)
@@ -207,7 +212,7 @@ export function GoalsScreen() {
                     {formatCountdownLabel(goal, today)}
                   </p>
                   <p className="mt-1 text-base text-ink-700">
-                    {formatGoalEncouragement(progress)}
+                    {formatGoalEncouragement(progress, needsRest)}
                   </p>
 
                   {progress.achievementDays > 0 && (

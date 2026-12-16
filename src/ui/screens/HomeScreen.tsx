@@ -143,6 +143,8 @@ export function HomeScreen() {
     condition: todayRecord?.condition ?? null,
     hasPain: todayRecord?.hasPain ?? false,
   })
+  // 体調が悪い日・痛みがある日・おやすみの日は、どのカードでも運動へ誘わない
+  const needsRest = care.shouldRest || restDay
 
   const missions = buildMissions(todayRecord, todayRecord !== null, visibleActivities)
   const missionComplete = isMissionComplete(missions)
@@ -284,7 +286,7 @@ export function HomeScreen() {
               />
             </div>
             <p className="mt-1 text-base text-brand-700">
-              {formatGoalEncouragement(goalProgress)}
+              {formatGoalEncouragement(goalProgress, needsRest)}
             </p>
           </Card>
         </Link>
@@ -367,8 +369,8 @@ export function HomeScreen() {
                     activity.name,
                     minutes,
                     target,
-                    // 痛み・体調不良の日は運動を促さない（CLAUDE.md §9）
-                    care.shouldRest,
+                    // 痛み・体調不良・おやすみの日は運動を促さない（CLAUDE.md §9）
+                    needsRest,
                   )}
                   achieved={isActivityGoalAchieved(activityRecord, activity)}
                   disabled={saving}

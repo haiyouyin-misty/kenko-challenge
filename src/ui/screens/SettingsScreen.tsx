@@ -63,20 +63,38 @@ export function SettingsScreen() {
   }
 
   const handleImportFile = async (file: File) => {
+    let parsed: unknown
     try {
-      const text = await file.text()
-      // 取り込む前に必ず調べる。こわれた控えを入れてしまわないため。
-      const checked = validateBackup(JSON.parse(text))
-      if (!checked.ok) {
-        setNotice({ tone: 'info', text: checked.message })
-        return
-      }
-      await localRepository.importAll(checked.data)
-      await reload()
-      setNotice({ tone: 'ok', text: '控えから記録をもどしました' })
+      parsed = JSON.parse(await file.text())
     } catch {
       setNotice({ tone: 'info', text: 'このファイルは、記録の控えではないようです' })
+      return
     }
+    // 取り込む前に必ず調べる。こわれた控えを入れてしまわないため。
+    const checked = validateBackup(parsed)
+    if (!checked.ok) {
+      setNotice({ tone: 'info', text: checked.message })
+      return
+    }
+    try {
+      const result = await localRepository.importAll(checked.data)
+      if (!result.applied) {
+        setNotice({
+          tone: 'info',
+          text: 'この控えは、いまの記録とは別に始めた記録のものです。いまの記録を守るため、読み込みませんでした。いまの記録はそのままです。',
+        })
+        return
+      }
+    } catch {
+      // 途中まで入ることはない（丸ごと取り消される）ので、そのことも伝える
+      setNotice({
+        tone: 'info',
+        text: '控えを読み込めませんでした。いまの記録はそのままです。もう一度お試しください。',
+      })
+      return
+    }
+    await reload()
+    setNotice({ tone: 'ok', text: '控えから記録をもどしました' })
   }
 
   const handleDeleteAll = async (forceReminder = false) => {

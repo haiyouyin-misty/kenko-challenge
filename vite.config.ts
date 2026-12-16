@@ -127,6 +127,11 @@ function pwaPlugin() {
       globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
       // 画面を直接開いた場合も index.html に戻す（SPA のため）
       navigateFallback: '/index.html',
+      /* 文章だけのファイル（第三者ライブラリの通知 `third-party-notices.txt` など）は、
+         アプリの画面に差し替えず、そのまま見せる（2026-12-16）。
+         差し替えると、一度アプリを開いたブラウザでは通知が読めなくなるため。
+         保存しておくファイル（globPatterns）には入れないので、電波が無いときは開けない。 */
+      navigateFallbackDenylist: [/\.txt$/],
       // 外部への通信は行わないので、runtime caching の登録もしない
       runtimeCaching: [],
       cleanupOutdatedCaches: true,

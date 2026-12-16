@@ -47,6 +47,23 @@ export interface SaveDayRecordOptions {
   removeIfEmpty?: boolean
 }
 
+/**
+ * 1 日ぶんの記録に重ねる内容（2026-12-16）。
+ *
+ * **渡した欄だけ** が変わる。渡さなかった欄は、保存庫にある最新の値のまま残る
+ * （運動の分数も、渡した種目だけが変わる）。
+ * 画面が覚えている値をまとめて渡すと、別のタブで保存した内容を古い値で消してしまう。
+ * **本人が変えた欄だけを渡すこと。**
+ */
+export type DayRecordPatch = Pick<DayRecordInput, 'date'> &
+  Partial<Omit<DayRecordInput, 'date'>>
+
+/** 控えを読み込んだ結果 */
+export type ImportResult =
+  | { applied: true }
+  /** 別に始めた記録の控えで、読み込んでも画面にはいまの記録が出続けるため、何も変えずにやめた */
+  | { applied: false; reason: 'otherProfile' }
+
 /** 記録を保存した結果。UI のお祝い表示に使う。 */
 export interface SaveDayRecordResult {
   /** 保存した記録。`removeIfEmpty` で消したときは、保存しなかった空の形 */
@@ -276,6 +293,28 @@ export function validateBackup(input: unknown): BackupValidation {
     }
   }
 
+  /* ---- 目標の日・からだの記録・設定の形（あれば見る）----
+     保存庫の鍵になる欄だけを見る。鍵が無い行は、書き込みの途中で必ず失敗するため。
+     このアプリが書き出した控えには必ず入っている（鍵の無い行は保存できない）。 */
+  for (const row of [
+    ...(asArray(input.goalEvents) ?? []),
+    ...(asArray(input.periodRecords) ?? []),
+  ]) {
+    if (!isObject(row) || typeof row.id !== 'string' || row.id.length === 0) {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+  }
+  for (const settings of [input.appSettings, input.notificationSettings]) {
+    if (settings === null || settings === undefined) continue
+    if (
+      !isObject(settings) ||
+      typeof settings.userId !== 'string' ||
+      settings.userId.length === 0
+    ) {
+      return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+  }
+
   /* ---- 作業時間の形（あれば見る）----
      鍵になる id と、日付だけを見る。
      分数は壊れていても読み出しのときに整えるので、ここでは断らない
@@ -307,7 +346,7 @@ export interface HealthRepository {
   listDayRecords(userId: string, range?: DateRange): Promise<DayRecord[]>
   saveDayRecord(
     userId: string,
-    input: DayRecordInput,
+    input: DayRecordPatch,
     options?: SaveDayRecordOptions,
   ): Promise<SaveDayRecordResult>
   deleteDayRecord(userId: string, date: BusinessDate): Promise<void>
@@ -320,15 +359,21 @@ export interface HealthRepository {
     userId: string,
     input: { name: string; targetMinutes: number; emoji?: string },
   ): Promise<ActivitySetting>
-  /** 名前・目標時間の変更。過去の記録と、その日の判定は変えない。 */
+  /**
+   * 名前・目標時間の変更。過去の記録と、その日の判定は変えない。
+   *
+   * `ownerId` には、画面に出している人を渡す（消す・元に戻すも同じ）。
+   * 最初の 3 種目の id は全員同じなので、渡さないと別の人の設定を変えることがある。
+   */
   updateActivity(
     activityId: string,
     patch: { name?: string; targetMinutes?: number; emoji?: string },
+    ownerId: string,
   ): Promise<ActivitySetting>
   /** 「消す」。実際には archived にするだけで、記録もポイントも残る。 */
-  archiveActivity(activityId: string): Promise<void>
+  archiveActivity(activityId: string, ownerId: string): Promise<void>
   /** 消したものを元に戻す */
-  restoreActivity(activityId: string): Promise<void>
+  restoreActivity(activityId: string, ownerId: string): Promise<void>
 
   /* ---- ポイント ---- */
   listPointTransactions(userId: string, range?: DateRange): Promise<PointTransaction[]>
@@ -338,12 +383,18 @@ export interface HealthRepository {
 
   /* ---- 目標日 ---- */
   listGoalEvents(userId: string): Promise<GoalEvent[]>
-  saveGoalEvent(goal: GoalEvent): Promise<GoalEvent>
+  /**
+   * 追加するときは `goal` だけを渡す。
+   * いまある目標を変えるときは、変えた欄の名前を `changed` に入れる。
+   * その欄だけが変わり、もう消えている目標なら何もしない（復活させない）。
+   */
+  saveGoalEvent(goal: GoalEvent, changed?: readonly (keyof GoalEvent)[]): Promise<GoalEvent>
   deleteGoalEvent(id: string): Promise<void>
 
   /* ---- ご褒美 ---- */
   listRewards(userId: string): Promise<Reward[]>
-  saveReward(reward: Reward): Promise<Reward>
+  /** `changed` の使い方は `saveGoalEvent` と同じ */
+  saveReward(reward: Reward, changed?: readonly (keyof Reward)[]): Promise<Reward>
   deleteReward(id: string): Promise<void>
 
   /* ---- 作業時間（v4 で追加）----
@@ -416,7 +467,8 @@ export interface HealthRepository {
 
   /* ---- バックアップ ---- */
   exportAll(userId: string): Promise<BackupData>
-  importAll(data: BackupData): Promise<void>
+  /** すべて入るか、1 件も変わらないかのどちらか。途中で失敗したら例外になり、何も残らない。 */
+  importAll(data: BackupData): Promise<ImportResult>
   /** 全データ削除。呼び出し側で必ず確認ダイアログを出すこと。 */
   clearAll(): Promise<void>
 }

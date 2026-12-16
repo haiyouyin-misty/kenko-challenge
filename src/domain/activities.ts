@@ -366,6 +366,32 @@ export function normalizeActivityMinutes(
   return result
 }
 
+/**
+ * **渡された運動の分数だけ** を取り出す（2026-12-16）。
+ *
+ * `normalizeActivityMinutes` は、渡されていない最初の 3 種目を 0 分で埋める。
+ * 保存のときにそれを重ねると「渡していない」が「0 分にする」に変わり、
+ * 別のタブで保存した運動が消えてしまう。保存のときはこちらを使う。
+ */
+export function pickActivityMinutes(
+  source: ActivityMinutesSource,
+): Record<string, number> {
+  const result: Record<string, number> = {}
+
+  for (const [id, value] of Object.entries(source.activityMinutes ?? {})) {
+    if (id.length > 0) result[id] = sanitizeMinutes(value)
+  }
+
+  for (const id of BUILT_IN_ACTIVITY_IDS) {
+    const legacy = source[LEGACY_MINUTE_FIELDS[id]]
+    if (result[id] === undefined && legacy !== undefined) {
+      result[id] = sanitizeMinutes(legacy)
+    }
+  }
+
+  return result
+}
+
 /** 目標時間の控えを整える。壊れた値は捨てる（＝いまの設定で判定される）。 */
 export function normalizeActivityTargets(
   targets: Record<string, number> | undefined,

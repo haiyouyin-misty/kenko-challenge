@@ -9,6 +9,7 @@
  * 外部サーバーとの通信は一切行わない。
  */
 
+import type { IDBPTransaction, StoreNames } from 'idb'
 import type { BusinessDate } from '@/domain/date'
 import { isValidBusinessDate, todayJst } from '@/domain/date'
 import {
@@ -27,6 +28,7 @@ import {
   nextActivityOrder,
   normalizeActivityMinutes,
   normalizeActivityTargets,
+  pickActivityMinutes,
   refreshTodayTargets,
   sanitizeTargetMinutes,
   withTargetSnapshot,
@@ -34,6 +36,7 @@ import {
 } from '@/domain/activities'
 import {
   BADGE_IDS,
+  createEmptyDayRecordInput,
   DEFAULT_NOTIFICATION_SETTINGS,
   MAX_ACTIVE_ACTIVITIES,
   MAX_ACTIVITY_NAME_LENGTH,
@@ -41,7 +44,6 @@ import {
   type AppSettings,
   type BadgeId,
   type DayRecord,
-  type DayRecordInput,
   type GoalEvent,
   type NotificationSettings,
   type PeriodRecord,
@@ -73,12 +75,14 @@ import {
   type PersonId,
   type PersonName,
 } from '@/domain/person'
-import { getDB, type HealthDB } from './db'
+import { getDB, type HealthDB, type HealthDBSchema } from './db'
 import { createId, nowIso } from './ids'
 import type {
   BackupData,
   DateRange,
+  DayRecordPatch,
   HealthRepository,
+  ImportResult,
   InitialSetup,
   SaveDayRecordOptions,
   SaveDayRecordResult,
@@ -239,39 +243,191 @@ function normalizeActivitySetting(activity: ActivitySetting): ActivitySetting {
   }
 }
 
+type StoreName = StoreNames<HealthDBSchema>
+type WriteTx = IDBPTransaction<HealthDBSchema, StoreName[], 'readwrite'>
+/** 読むだけの処理に渡す形。書き込みのまとまり（`WriteTx`）も渡せる */
+type ReadTx = IDBPTransaction<HealthDBSchema, StoreName[], IDBTransactionMode>
+
 /**
- * 記録の保存とポイント・バッジの再計算を 1 つのトランザクションで行う。
+ * 複数の読み書きを **1 つのまとまり**（トランザクション）で行う。
+ * 最後まで進んだときだけ保存され、途中で何が起きても 1 件も残らない。
+ *
+ * ⚠️ IndexedDB は、鍵の無い行を書こうとしたときなど、**例外を投げるだけで
+ *    それまでの書き込みを取り消さない** ことがある。だから必ず自分で取り消す。
+ * ⚠️ `work` の中では、渡された `tx` だけを使うこと。
+ *    ほかのもの（別のトランザクションや通信など）を待つと、まとまりが途中で閉じてしまう。
+ *
+ * 取り消すのはこのまとまりだけ。同じ store を使う別のタブの保存は、
+ * このまとまりの前か後に順番に行われるので、巻き込まれない。
+ */
+async function writeAtomically<T>(
+  db: HealthDB,
+  stores: StoreName[],
+  work: (tx: WriteTx) => Promise<T>,
+): Promise<T> {
+  const tx = db.transaction(stores, 'readwrite')
+  try {
+    const result = await work(tx)
+    await tx.done
+    return result
+  } catch (error) {
+    try {
+      tx.abort()
+    } catch {
+      // ブラウザがすでに取り消していた（容量いっぱいなど）。結果は同じ
+    }
+    await tx.done.catch(() => undefined)
+    throw error
+  }
+}
+
+/**
+ * 保存庫にある最新の行に、変えた欄だけを重ねる。
+ * 行がもう無ければ null（別のタブで消したものを、古い画面から復活させない）。
+ */
+function mergeChanged<T extends { updatedAt: string }>(
+  current: T | undefined,
+  next: T,
+  changed: readonly (keyof T)[],
+): T | null {
+  if (!current) return null
+  const merged = { ...current, updatedAt: nowIso() }
+  for (const key of changed) merged[key] = next[key]
+  return merged
+}
+
+/* ==========================================================================
+   運動の設定の持ち主（2026-12-16）
+
+   最初の 3 種目の id は **全員同じ**（`walking` など）で、保存庫の鍵も id だけ。
+   そのままでは、別に始めた記録の控えを読み込んだときに、
+   前の人が決めた名前・目標時間・「消す」が、控えの内容で上書きされて消える。
+
+   そこで、**2 人が同じ id を使うときだけ**、片方の行を
+   「人の id:運動の id」という鍵で取り分ける。
+   読み出すときに元の id へ戻すので、画面・ポイントの計算・控えの中身は変わらない
+   （保存庫の版も、控えの形も、これまでのまま）。
+   ========================================================================== */
+
+/** 取り分けた行の鍵 */
+function keptActivityKey(userId: string, activityId: string): string {
+  return `${userId}:${activityId}`
+}
+
+/** 保存庫の行を、ふだんの運動の id に戻して返す（壊れた値も整える） */
+function toActivities(rows: readonly ActivitySetting[]): ActivitySetting[] {
+  const byId = new Map<string, ActivitySetting>()
+  for (const row of rows) {
+    const prefix = keptActivityKey(row.userId, '')
+    const kept = typeof row.id === 'string' && row.id.startsWith(prefix)
+    const id = kept ? row.id.slice(prefix.length) : row.id
+    // 同じ運動の行が両方あれば、ふだんの鍵のほう（あとから書かれたほう）を使う
+    if (kept && byId.has(id)) continue
+    byId.set(id, normalizeActivitySetting({ ...row, id }))
+  }
+  return [...byId.values()]
+}
+
+/**
+ * 運動の設定が 1 件も無い人に、最初の 3 種目を作る。
+ * 端末にいる別の人がその id を使っていたら、その人の行には触らず、自分のぶんを取り分けて持つ。
+ */
+async function seedDefaultActivities(
+  tx: WriteTx,
+  userId: string,
+): Promise<ActivitySetting[]> {
+  const store = tx.objectStore('activitySettings')
+  const defaults = buildDefaultActivities(userId, nowIso())
+  for (const activity of defaults) {
+    const owner = (await store.get(activity.id))?.userId
+    const id =
+      owner && owner !== userId ? keptActivityKey(userId, activity.id) : activity.id
+    await store.put({ ...activity, id })
+  }
+  return defaults
+}
+
+/** その人の運動の一覧（消したものも含む）。まだ無ければ最初の 3 種目を用意する。 */
+async function readActivities(tx: WriteTx, userId: string): Promise<ActivitySetting[]> {
+  const rows = await tx.objectStore('activitySettings').index('byUser').getAll(userId)
+  const activities =
+    rows.length > 0 ? toActivities(rows) : await seedDefaultActivities(tx, userId)
+  return activities.sort(compareActivities)
+}
+
+/**
+ * 運動の設定の行を 1 件探す（`id` は保存庫の鍵のまま返す）。
+ *
+ * `ownerId` は画面に出ている人。別のタブで表示する人が切り替わっていても、
+ * いま表示している人の同じ id の設定を、取り違えて変えないために使う。
+ */
+async function findActivityRow(
+  tx: WriteTx,
+  activityId: string,
+  ownerId?: string,
+): Promise<ActivitySetting | undefined> {
+  const store = tx.objectStore('activitySettings')
+  const row = await store.get(activityId)
+  if (ownerId === undefined || row?.userId === ownerId) return row
+  return store.get(keptActivityKey(ownerId, activityId))
+}
+
+/**
+ * 控えの運動の設定を 1 件入れる。
+ * 同じ id を別の人が使っていたら、その人の行を取り分けてから入れる。
+ */
+async function putImportedActivity(tx: WriteTx, activity: ActivitySetting): Promise<void> {
+  const store = tx.objectStore('activitySettings')
+  const current = await store.get(activity.id)
+  if (current?.userId && current.userId !== activity.userId) {
+    await store.put({ ...current, id: keptActivityKey(current.userId, current.id) })
+  }
+  await store.delete(keptActivityKey(activity.userId, activity.id))
+  await store.put(activity)
+}
+
+/** 記録を変えたあとに、ポイントとバッジを合わせ直すのに使う store */
+const RECONCILE_STORES: StoreName[] = [
+  'dayRecords',
+  'pointTransactions',
+  'userBadges',
+  'goalEvents',
+  'activitySettings',
+]
+
+/** 記録の保存とポイント・バッジの再計算を 1 つのトランザクションで行う。 */
+function runReconcile(
+  db: HealthDB,
+  userId: string,
+  pending?: DayRecordPatch,
+  options: SaveDayRecordOptions = {},
+): Promise<ReconcileOutcome> {
+  return writeAtomically(db, RECONCILE_STORES, (tx) =>
+    reconcileInTx(tx, userId, pending, options),
+  )
+}
+
+/**
+ * 記録の保存とポイント・バッジの再計算（`RECONCILE_STORES` を含むまとまりの中で使う）。
  *
  * `pending` を渡すとその記録を先に保存してから再計算する。
  * 渡さなければ、既存の記録のまま整合だけを取り直す。
  */
-async function runReconcile(
-  db: HealthDB,
+async function reconcileInTx(
+  tx: WriteTx,
   userId: string,
-  pending?: DayRecordInput,
+  pending?: DayRecordPatch,
   options: SaveDayRecordOptions = {},
 ): Promise<ReconcileOutcome> {
-  const tx = db.transaction(
-    ['dayRecords', 'pointTransactions', 'userBadges', 'goalEvents', 'activitySettings'],
-    'readwrite',
-  )
   const dayStore = tx.objectStore('dayRecords')
   const pointStore = tx.objectStore('pointTransactions')
   const badgeStore = tx.objectStore('userBadges')
   const goalStore = tx.objectStore('goalEvents')
-  const activityStore = tx.objectStore('activitySettings')
 
   const today = todayJst()
 
   /* ---- 運動の設定を読む。まだ無ければ最初の 3 種目を用意する ---- */
-  let activities = (await activityStore.index('byUser').getAll(userId)).map(
-    normalizeActivitySetting,
-  )
-  if (activities.length === 0) {
-    activities = buildDefaultActivities(userId, nowIso())
-    for (const activity of activities) await activityStore.put(activity)
-  }
-  activities.sort(compareActivities)
+  const activities = await readActivities(tx, userId)
   const scoring = activitiesForScoring(activities)
 
   let savedRecord: DayRecord | null = null
@@ -280,9 +436,14 @@ async function runReconcile(
   if (pending) {
     const existingRecord = await dayStore.index('byUserDate').get([userId, pending.date])
     const timestamp = nowIso()
-    const merged = existingRecord
+    /* **保存庫にある最新の記録に、渡された欄だけを重ねる**（2026-12-16）。
+       画面が覚えている 1 日ぶんを土台にすると、
+       別のタブで保存した内容が、画面の古い値に戻ってしまう。
+       読むのも書くのも同じトランザクションの中なので、あいだに別の保存は入らない。 */
+    const merged: DayRecord = existingRecord
       ? { ...existingRecord, ...pending, updatedAt: timestamp }
       : {
+          ...createEmptyDayRecordInput(pending.date),
           ...pending,
           id: createId(),
           userId,
@@ -291,16 +452,11 @@ async function runReconcile(
         }
 
     /* 分数は **運動ごとに** 差し替える。
-       送られてこなかった運動の分数は、そのまま残す。
-       一部だけを保存したときに、他の運動の記録が消えてしまわないようにする。
-
-       最初の 3 種目は `DayRecordInput` に必ず入っている（省略できない）ため、
-       送られてきた値がそのまま反映される。0 分に戻す操作も従来どおり効く。 */
-    if (existingRecord) {
-      merged.activityMinutes = {
-        ...normalizeActivityMinutes(existingRecord),
-        ...normalizeActivityMinutes(pending),
-      }
+       渡されなかった運動の分数は、そのまま残す。
+       0 分に戻す操作（取り消し）は、その運動の 0 が渡されるので、従来どおり効く。 */
+    merged.activityMinutes = {
+      ...normalizeActivityMinutes(existingRecord ?? {}),
+      ...pickActivityMinutes(pending),
     }
 
     /* 目標時間の控え。
@@ -391,8 +547,6 @@ async function runReconcile(
     newBadges.push(badgeId)
   }
 
-  await tx.done
-
   return {
     records: records.sort(byDateAsc),
     savedRecord,
@@ -404,6 +558,55 @@ async function runReconcile(
     activities,
   }
 }
+
+/**
+ * 今日の記録の「目標の控え」を、いまの設定へ揃え直してポイントを取り直す
+ * （`RECONCILE_STORES` を含むまとまりの中で使う）。
+ *
+ * 過去の記録には触らないので、過去の達成判定とポイントは動かない。
+ */
+async function syncTodayTargets(tx: WriteTx, userId: string): Promise<void> {
+  const dayStore = tx.objectStore('dayRecords')
+  const existing = await dayStore.index('byUserDate').get([userId, todayJst()])
+  if (existing) {
+    await dayStore.put({
+      ...normalizeDayRecord(existing),
+      activityTargets: {
+        ...normalizeActivityTargets(existing.activityTargets),
+        ...refreshTodayTargets(await readActivities(tx, userId)),
+      },
+    })
+  }
+  await reconcileInTx(tx, userId)
+}
+
+/**
+ * 画面に出す利用者と、その人の記録の日数。
+ *
+ * **記録をいちばん多く持っている利用者** を選び、同数なら最後に更新された方を選ぶ
+ * （理由は `getAnyProfile` の説明）。
+ * 画面を開くときと控えを読み込むときで選び方がずれないよう、ここ 1 か所で決める。
+ */
+async function findShownProfile(
+  tx: ReadTx,
+): Promise<{ profile: UserProfile; recordCount: number } | null> {
+  const recordsByUser = tx.objectStore('dayRecords').index('byUser')
+  const scored = []
+  for (const row of await tx.objectStore('profiles').getAll()) {
+    const profile = normalizeProfile(row)
+    scored.push({ profile, recordCount: await recordsByUser.count(profile.id) })
+  }
+
+  scored.sort((a, b) => {
+    if (a.recordCount !== b.recordCount) return b.recordCount - a.recordCount
+    return a.profile.updatedAt < b.profile.updatedAt ? 1 : -1
+  })
+
+  return scored[0] ?? null
+}
+
+/** 読み込んでも画面に出ない控えだったときに、読み込みを丸ごと取り消すための合図 */
+class OtherProfileBackup extends Error {}
 
 export class LocalHealthRepository implements HealthRepository {
   private readonly openConnection: () => Promise<HealthDB>
@@ -448,23 +651,8 @@ export class LocalHealthRepository implements HealthRepository {
    */
   async getAnyProfile(): Promise<UserProfile | null> {
     const db = await this.db()
-    const all = (await db.getAll('profiles')).map(normalizeProfile)
-    if (all.length <= 1) return all[0] ?? null
-
-    const scored = await Promise.all(
-      all.map(async (profile) => ({
-        profile,
-        recordCount: (await db.getAllKeysFromIndex('dayRecords', 'byUser', profile.id))
-          .length,
-      })),
-    )
-
-    scored.sort((a, b) => {
-      if (a.recordCount !== b.recordCount) return b.recordCount - a.recordCount
-      return a.profile.updatedAt < b.profile.updatedAt ? 1 : -1
-    })
-
-    return scored[0].profile
+    const shown = await findShownProfile(db.transaction(['profiles', 'dayRecords']))
+    return shown?.profile ?? null
   }
 
   async saveProfile(profile: UserProfile): Promise<UserProfile> {
@@ -503,9 +691,7 @@ export class LocalHealthRepository implements HealthRepository {
 
     // 最初は「ウォーキング / トランポリン / ダンベルトレーニング・各30分」から始める。
     // 本人はあとから自由に追加・変更・削除できる。
-    for (const activity of buildDefaultActivities(userId, timestamp)) {
-      await db.put('activitySettings', activity)
-    }
+    await writeAtomically(db, ['activitySettings'], (tx) => readActivities(tx, userId))
 
     if (setup.goal) {
       await db.put('goalEvents', {
@@ -560,7 +746,7 @@ export class LocalHealthRepository implements HealthRepository {
 
   async saveDayRecord(
     userId: string,
-    input: DayRecordInput,
+    input: DayRecordPatch,
     options: SaveDayRecordOptions = {},
   ): Promise<SaveDayRecordResult> {
     const db = await this.db()
@@ -599,69 +785,73 @@ export class LocalHealthRepository implements HealthRepository {
    */
   async listActivities(userId: string): Promise<ActivitySetting[]> {
     const db = await this.db()
-    const stored = (await db.getAllFromIndex('activitySettings', 'byUser', userId)).map(
-      normalizeActivitySetting,
-    )
-    if (stored.length > 0) return stored.sort(compareActivities)
+    const rows = await db.getAllFromIndex('activitySettings', 'byUser', userId)
+    if (rows.length > 0) return toActivities(rows).sort(compareActivities)
 
-    const seeded = buildDefaultActivities(userId, nowIso())
-    for (const activity of seeded) {
-      await db.put('activitySettings', activity)
-    }
-    return seeded
+    return writeAtomically(db, ['activitySettings'], (tx) => readActivities(tx, userId))
   }
+
+  /* 運動の設定の変更は、**読む → 書く → 今日のポイントの付け直し** までを
+     1 つのまとまりで行う（2026-12-16）。
+     分けて行うと、あいだに別のタブの変更が入ったときに、読んだときの古い内容で
+     上書きして消してしまう（消した運動が戻る・変えた目標時間が元に戻る）。 */
 
   async addActivity(
     userId: string,
     input: { name: string; targetMinutes: number; emoji?: string },
   ): Promise<ActivitySetting> {
     const db = await this.db()
-    const existing = await this.listActivities(userId)
+    return writeAtomically(db, RECONCILE_STORES, async (tx) => {
+      const existing = await readActivities(tx, userId)
 
-    const active = existing.filter((activity) => !activity.archived)
-    if (active.length >= MAX_ACTIVE_ACTIVITIES) {
-      throw new Error('ACTIVITY_LIMIT')
-    }
+      const active = existing.filter((activity) => !activity.archived)
+      if (active.length >= MAX_ACTIVE_ACTIVITIES) {
+        throw new Error('ACTIVITY_LIMIT')
+      }
 
-    const timestamp = nowIso()
-    const activity: ActivitySetting = {
-      id: createId(),
-      userId,
-      name: input.name.trim().slice(0, MAX_ACTIVITY_NAME_LENGTH),
-      emoji: input.emoji && input.emoji.length > 0 ? input.emoji : '🏃',
-      targetMinutes: sanitizeTargetMinutes(input.targetMinutes),
-      order: nextActivityOrder(existing),
-      archived: false,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    }
+      const timestamp = nowIso()
+      const activity: ActivitySetting = {
+        id: createId(),
+        userId,
+        name: input.name.trim().slice(0, MAX_ACTIVITY_NAME_LENGTH),
+        emoji: input.emoji && input.emoji.length > 0 ? input.emoji : '🏃',
+        targetMinutes: sanitizeTargetMinutes(input.targetMinutes),
+        order: nextActivityOrder(existing),
+        archived: false,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }
 
-    await db.put('activitySettings', activity)
-    // 目標が今日から効くように、今日の分の控えを更新してポイントを取り直す
-    await this.syncTodayTargets(userId)
-    return activity
+      await tx.objectStore('activitySettings').put(activity)
+      // 目標が今日から効くように、今日の分の控えを更新してポイントを取り直す
+      await syncTodayTargets(tx, userId)
+      return activity
+    })
   }
 
   async updateActivity(
     activityId: string,
     patch: { name?: string; targetMinutes?: number; emoji?: string },
+    ownerId?: string,
   ): Promise<ActivitySetting> {
     const db = await this.db()
-    const current = await db.get('activitySettings', activityId)
-    if (!current) throw new Error('ACTIVITY_NOT_FOUND')
+    return writeAtomically(db, RECONCILE_STORES, async (tx) => {
+      const current = await findActivityRow(tx, activityId, ownerId)
+      if (!current) throw new Error('ACTIVITY_NOT_FOUND')
 
-    const next: ActivitySetting = normalizeActivitySetting({
-      ...current,
-      name: patch.name === undefined ? current.name : patch.name.trim(),
-      targetMinutes:
-        patch.targetMinutes === undefined ? current.targetMinutes : patch.targetMinutes,
-      emoji: patch.emoji === undefined ? current.emoji : patch.emoji,
-      updatedAt: nowIso(),
+      const next: ActivitySetting = normalizeActivitySetting({
+        ...current,
+        name: patch.name === undefined ? current.name : patch.name.trim(),
+        targetMinutes:
+          patch.targetMinutes === undefined ? current.targetMinutes : patch.targetMinutes,
+        emoji: patch.emoji === undefined ? current.emoji : patch.emoji,
+        updatedAt: nowIso(),
+      })
+
+      await tx.objectStore('activitySettings').put(next)
+      await syncTodayTargets(tx, next.userId)
+      return { ...next, id: activityId }
     })
-
-    await db.put('activitySettings', next)
-    await this.syncTodayTargets(next.userId)
-    return next
   }
 
   /**
@@ -670,44 +860,30 @@ export class LocalHealthRepository implements HealthRepository {
    * ポイント計算には消した運動も含め続けるため、
    * 消した瞬間に累計ポイントが減ることはない。
    */
-  async archiveActivity(activityId: string): Promise<void> {
-    await this.setArchived(activityId, true)
+  async archiveActivity(activityId: string, ownerId?: string): Promise<void> {
+    await this.setArchived(activityId, true, ownerId)
   }
 
-  async restoreActivity(activityId: string): Promise<void> {
-    await this.setArchived(activityId, false)
+  async restoreActivity(activityId: string, ownerId?: string): Promise<void> {
+    await this.setArchived(activityId, false, ownerId)
   }
 
-  private async setArchived(activityId: string, archived: boolean): Promise<void> {
+  private async setArchived(
+    activityId: string,
+    archived: boolean,
+    ownerId?: string,
+  ): Promise<void> {
     const db = await this.db()
-    const current = await db.get('activitySettings', activityId)
-    if (!current) return
-    if (current.archived === archived) return
+    await writeAtomically(db, RECONCILE_STORES, async (tx) => {
+      const current = await findActivityRow(tx, activityId, ownerId)
+      if (!current) return
+      if (current.archived === archived) return
 
-    await db.put('activitySettings', { ...current, archived, updatedAt: nowIso() })
-    await this.syncTodayTargets(current.userId)
-  }
-
-  /**
-   * 今日の記録の「目標の控え」を、いまの設定へ揃え直してポイントを取り直す。
-   *
-   * 過去の記録には触らないので、過去の達成判定とポイントは動かない。
-   */
-  private async syncTodayTargets(userId: string): Promise<void> {
-    const db = await this.db()
-    const today = todayJst()
-    const existing = await db.getFromIndex('dayRecords', 'byUserDate', [userId, today])
-    if (existing) {
-      const activities = await this.listActivities(userId)
-      await db.put('dayRecords', {
-        ...normalizeDayRecord(existing),
-        activityTargets: {
-          ...normalizeActivityTargets(existing.activityTargets),
-          ...refreshTodayTargets(activities),
-        },
-      })
-    }
-    await runReconcile(db, userId)
+      await tx
+        .objectStore('activitySettings')
+        .put({ ...current, archived, updatedAt: nowIso() })
+      await syncTodayTargets(tx, current.userId)
+    })
   }
 
   /* ================= ポイント ================= */
@@ -748,22 +924,31 @@ export class LocalHealthRepository implements HealthRepository {
     return all.filter((goal) => isValidBusinessDate(goal.date)).sort(byDateAsc)
   }
 
-  async saveGoalEvent(goal: GoalEvent): Promise<GoalEvent> {
+  async saveGoalEvent(
+    goal: GoalEvent,
+    changed?: readonly (keyof GoalEvent)[],
+  ): Promise<GoalEvent> {
     const db = await this.db()
-    const next = { ...goal, updatedAt: nowIso() }
+    return writeAtomically(db, ['goalEvents'], async (tx) => {
+      const store = tx.objectStore('goalEvents')
+      const next = changed
+        ? mergeChanged(await store.get(goal.id), goal, changed)
+        : { ...goal, updatedAt: nowIso() }
+      if (!next) return goal
 
-    // メイン目標は 1 件だけ。新しく設定したら他を降ろす。
-    if (next.isPrimary) {
-      const others = await db.getAllFromIndex('goalEvents', 'byUser', next.userId)
-      for (const other of others) {
-        if (other.id !== next.id && other.isPrimary) {
-          await db.put('goalEvents', { ...other, isPrimary: false, updatedAt: nowIso() })
+      // メイン目標は 1 件だけ。新しく設定したら他を降ろす。
+      if (next.isPrimary) {
+        const others = await store.index('byUser').getAll(next.userId)
+        for (const other of others) {
+          if (other.id !== next.id && other.isPrimary) {
+            await store.put({ ...other, isPrimary: false, updatedAt: nowIso() })
+          }
         }
       }
-    }
 
-    await db.put('goalEvents', next)
-    return next
+      await store.put(next)
+      return next
+    })
   }
 
   async deleteGoalEvent(id: string): Promise<void> {
@@ -781,11 +966,18 @@ export class LocalHealthRepository implements HealthRepository {
     return all.map(normalizeReward).sort((a, b) => a.requiredPoints - b.requiredPoints)
   }
 
-  async saveReward(reward: Reward): Promise<Reward> {
+  async saveReward(reward: Reward, changed?: readonly (keyof Reward)[]): Promise<Reward> {
     const db = await this.db()
-    const next = { ...reward, updatedAt: nowIso() }
-    await db.put('rewards', next)
-    return next
+    return writeAtomically(db, ['rewards'], async (tx) => {
+      const store = tx.objectStore('rewards')
+      const next = changed
+        ? mergeChanged(await store.get(reward.id), reward, changed)
+        : { ...reward, updatedAt: nowIso() }
+      if (!next) return reward
+
+      await store.put(next)
+      return next
+    })
   }
 
   async deleteReward(id: string): Promise<void> {
@@ -1032,38 +1224,39 @@ export class LocalHealthRepository implements HealthRepository {
     }
 
     const db = await this.db()
-    const existing = await db.getFromIndex('personRecords', 'byPersonDate', [
-      personId,
-      date,
-    ])
+    // 読んでから書くまでのあいだに別のタブの保存が入らないよう、1 つのまとまりで行う
+    return writeAtomically(db, ['personRecords'], async (tx) => {
+      const store = tx.objectStore('personRecords')
+      const existing = await store.index('byPersonDate').get([personId, date])
 
-    /* ⚠️ いまの値に **渡された欄だけ** を重ねる。
-       「腕立てだけ直したら、腹筋と作業時間が消えた」を仕組みとして防ぐ。 */
-    const base = existing
-      ? personDayValues(this.normalizePersonRecord(existing))
-      : personDayValues(null)
-    const values = mergePersonDayValues(base, patch)
+      /* ⚠️ いまの値に **渡された欄だけ** を重ねる。
+         「腕立てだけ直したら、腹筋と作業時間が消えた」を仕組みとして防ぐ。 */
+      const base = existing
+        ? personDayValues(this.normalizePersonRecord(existing))
+        : personDayValues(null)
+      const values = mergePersonDayValues(base, patch)
 
-    // 4 項目とも 0 になったときは「記録なし」として消す（空の行を残さない）
-    if (isPersonDayEmpty(values)) {
-      if (existing) await db.delete('personRecords', existing.id)
-      return null
-    }
+      // 4 項目とも 0 になったときは「記録なし」として消す（空の行を残さない）
+      if (isPersonDayEmpty(values)) {
+        if (existing) await store.delete(existing.id)
+        return null
+      }
 
-    /* 行は **4 項目だけ** で組み立て直す（`existing` をそのまま広げない）。
-       こわれた行や、古い形の行に付いていた余計な欄を、
-       ここから先へ持ち越さないため。id と作った日時は引き継ぐ。 */
-    const timestamp = nowIso()
-    const next: PersonDayRecord = {
-      id: existing?.id ?? createId(),
-      personId,
-      date,
-      ...values,
-      createdAt: existing?.createdAt ?? timestamp,
-      updatedAt: timestamp,
-    }
-    await db.put('personRecords', next)
-    return next
+      /* 行は **4 項目だけ** で組み立て直す（`existing` をそのまま広げない）。
+         こわれた行や、古い形の行に付いていた余計な欄を、
+         ここから先へ持ち越さないため。id と作った日時は引き継ぐ。 */
+      const timestamp = nowIso()
+      const next: PersonDayRecord = {
+        id: existing?.id ?? createId(),
+        personId,
+        date,
+        ...values,
+        createdAt: existing?.createdAt ?? timestamp,
+        updatedAt: timestamp,
+      }
+      await store.put(next)
+      return next
+    })
   }
 
   async deletePersonRecord(personId: PersonId, date: BusinessDate): Promise<void> {
@@ -1181,15 +1374,34 @@ export class LocalHealthRepository implements HealthRepository {
    *
    * 古い形式（v1・家族共有あり・ダンベルなし）のファイルも読める。
    * 知らない項目は無視し、足りない項目は安全な初期値で補う。
+   *
+   * **すべて入るか、1 件も変わらないかのどちらか**（2026-12-16）。
+   * 途中で失敗したときに一部だけ書き換わると、本人は「読み込めなかった」と思ったまま、
+   * いまの記録が古い控えの内容に変わってしまうため。
    */
-  async importAll(data: BackupData): Promise<void> {
+  async importAll(data: BackupData): Promise<ImportResult> {
     const db = await this.db()
+    try {
+      await writeAtomically(db, Array.from(db.objectStoreNames), (tx) =>
+        this.importInTx(tx, data),
+      )
+      return { applied: true }
+    } catch (error) {
+      if (error instanceof OtherProfileBackup) {
+        return { applied: false, reason: 'otherProfile' }
+      }
+      throw error
+    }
+  }
 
+  /** 取り込みの中身。まとまりの外へ書かないよう、渡された `tx` だけを使う。 */
+  private async importInTx(tx: WriteTx, data: BackupData): Promise<void> {
     const userId = data.profile?.id ?? null
+    const shownBefore = await findShownProfile(tx)
 
     if (data.profile) {
       // v1 のプロフィールには role / familyGroupId が入っている。ここで落とす。
-      await db.put('profiles', {
+      await tx.objectStore('profiles').put({
         id: data.profile.id,
         displayName: data.profile.displayName,
         createdAt: data.profile.createdAt,
@@ -1197,7 +1409,7 @@ export class LocalHealthRepository implements HealthRepository {
       })
     }
     if (data.appSettings) {
-      await db.put('appSettings', {
+      await tx.objectStore('appSettings').put({
         id: data.appSettings.id,
         userId: data.appSettings.userId,
         periodTrackingEnabled: data.appSettings.periodTrackingEnabled === true,
@@ -1206,7 +1418,7 @@ export class LocalHealthRepository implements HealthRepository {
       })
     }
     if (data.notificationSettings) {
-      await db.put('notificationSettings', {
+      await tx.objectStore('notificationSettings').put({
         ...DEFAULT_NOTIFICATION_SETTINGS,
         ...data.notificationSettings,
       })
@@ -1224,7 +1436,7 @@ export class LocalHealthRepository implements HealthRepository {
 
        もともと `put` で上書きするつもりの実装なので、
        **既存の行の id を使って**上書きする。控えの中身が勝つ（＝復元）。 */
-    const existingRecords = await db.getAll('dayRecords')
+    const existingRecords = await tx.objectStore('dayRecords').getAll()
     const recordByKey = new Map(
       existingRecords.map((row) => [`${row.userId}:${row.date}`, row]),
     )
@@ -1238,13 +1450,16 @@ export class LocalHealthRepository implements HealthRepository {
       seenRecordKeys.add(key)
 
       const existing = recordByKey.get(key)
-      await db.put(
-        'dayRecords',
-        existing ? { ...normalized, id: existing.id } : normalized,
-      )
+      await tx
+        .objectStore('dayRecords')
+        .put(existing ? { ...normalized, id: existing.id } : normalized)
     }
-    for (const goal of data.goalEvents ?? []) await db.put('goalEvents', goal)
-    for (const period of data.periodRecords ?? []) await db.put('periodRecords', period)
+    for (const goal of data.goalEvents ?? []) {
+      await tx.objectStore('goalEvents').put(goal)
+    }
+    for (const period of data.periodRecords ?? []) {
+      await tx.objectStore('periodRecords').put(period)
+    }
     /* ---- バッジ ----
        `userBadges` は `(userId, badgeId)` に一意制約がある。
        同じバッジを別の id で入れようとすると ConstraintError になり、
@@ -1261,7 +1476,7 @@ export class LocalHealthRepository implements HealthRepository {
 
        そこで、すでに持っているバッジは **既存の id のまま書き換える**。
        獲得日は **早いほう**を残す（引っ越し元で先に取っているのが本当の獲得日）。 */
-    const existingBadges = await db.getAll('userBadges')
+    const existingBadges = await tx.objectStore('userBadges').getAll()
     const badgeByKey = new Map(
       existingBadges.map((row) => [`${row.userId}:${row.badgeId}`, row]),
     )
@@ -1278,7 +1493,7 @@ export class LocalHealthRepository implements HealthRepository {
 
       const existing = badgeByKey.get(key)
       if (!existing) {
-        await db.put('userBadges', badge)
+        await tx.objectStore('userBadges').put(badge)
         continue
       }
 
@@ -1287,14 +1502,14 @@ export class LocalHealthRepository implements HealthRepository {
           ? badge
           : existing
       // id は **既存のもの**を使う。新しい id で入れると一意制約に触れる。
-      await db.put('userBadges', { ...earlier, id: existing.id })
+      await tx.objectStore('userBadges').put({ ...earlier, id: existing.id })
     }
 
     for (const reward of data.rewards ?? []) {
       const legacy = reward as Reward & { createdBy?: string }
       const owner = reward.userId ?? legacy.createdBy ?? userId
       if (!owner) continue
-      await db.put('rewards', {
+      await tx.objectStore('rewards').put({
         id: reward.id,
         userId: owner,
         title: reward.title,
@@ -1310,31 +1525,29 @@ export class LocalHealthRepository implements HealthRepository {
     /* ---- 運動の設定 ----
        v3 より前の控えには入っていない。その場合は最初の 3 種目を作る。
        控えの中の記録は当時「3 種目・30分」で判定されていたので、
-       目標の控えが無い記録には 30分 を補い、当時の判定をそのまま保つ。 */
+       目標の控えが無い記録には 30分 を補い、当時の判定をそのまま保つ。
+
+       控えの人とは別の人の設定は、上書きせずに取り分けて残す（`putImportedActivity`）。 */
     if (userId) {
-      const fromBackup = (data.activitySettings ?? []).filter(
-        (activity) => typeof activity?.id === 'string' && activity.id.length > 0,
+      const fromBackup = toActivities(
+        (data.activitySettings ?? [])
+          .filter((activity) => typeof activity?.id === 'string' && activity.id.length > 0)
+          .map((activity) => ({ ...activity, userId: activity.userId ?? userId })),
       )
 
       if (fromBackup.length > 0) {
-        for (const activity of fromBackup) {
-          await db.put(
-            'activitySettings',
-            normalizeActivitySetting({ ...activity, userId: activity.userId ?? userId }),
-          )
-        }
+        for (const activity of fromBackup) await putImportedActivity(tx, activity)
       } else {
-        const existingActivities = await db.getAllFromIndex(
-          'activitySettings',
-          'byUser',
-          userId,
-        )
-        if (existingActivities.length === 0) {
+        const existingCount = await tx
+          .objectStore('activitySettings')
+          .index('byUser')
+          .count(userId)
+        if (existingCount === 0) {
           for (const activity of buildDefaultActivities(userId, nowIso())) {
-            await db.put('activitySettings', activity)
+            await putImportedActivity(tx, activity)
           }
         }
-        await this.backfillLegacyTargets(userId)
+        await this.backfillLegacyTargets(tx, userId)
       }
     }
 
@@ -1345,7 +1558,7 @@ export class LocalHealthRepository implements HealthRepository {
        `(userId, date)` が一意なので、記録やバッジと同じく
        **既存の行の id を使って**上書きする。
        別の id で入れると一意制約に触れて取り込みが丸ごと止まる。 */
-    const existingWorkLogs = await db.getAll('workLogs')
+    const existingWorkLogs = await tx.objectStore('workLogs').getAll()
     const workLogByKey = new Map(
       existingWorkLogs.map((row) => [`${row.userId}:${row.date}`, row]),
     )
@@ -1366,11 +1579,11 @@ export class LocalHealthRepository implements HealthRepository {
 
       // 0 分は「記録なし」。行を作らない（すでにあれば消す）
       if (!hasWorkTime(minutes)) {
-        if (existing) await db.delete('workLogs', existing.id)
+        if (existing) await tx.objectStore('workLogs').delete(existing.id)
         continue
       }
 
-      await db.put('workLogs', {
+      await tx.objectStore('workLogs').put({
         ...log,
         id: existing ? existing.id : (log.id ?? createId()),
         userId: owner,
@@ -1388,7 +1601,7 @@ export class LocalHealthRepository implements HealthRepository {
     if (climb && isValidBusinessDate(climb.startedDate)) {
       const owner = climb.userId ?? userId
       if (owner) {
-        await db.put('climbChallenges', { ...climb, userId: owner })
+        await tx.objectStore('climbChallenges').put({ ...climb, userId: owner })
       }
     }
 
@@ -1399,7 +1612,7 @@ export class LocalHealthRepository implements HealthRepository {
     if (avatar && isAvatarId(avatar.avatarId)) {
       const owner = avatar.userId ?? userId
       if (owner) {
-        await db.put('climbAvatars', {
+        await tx.objectStore('climbAvatars').put({
           userId: owner,
           avatarId: avatar.avatarId,
           updatedAt: typeof avatar.updatedAt === 'string' ? avatar.updatedAt : nowIso(),
@@ -1415,7 +1628,7 @@ export class LocalHealthRepository implements HealthRepository {
        ⚠️ ここでも 1 人目の記録（`dayRecords`）には触れない。 */
     for (const name of data.personNames ?? []) {
       if (!name || !isPersonId(name.personId)) continue
-      await db.put('personNames', {
+      await tx.objectStore('personNames').put({
         personId: name.personId,
         displayName: normalizePersonName(name.displayName, name.personId),
         updatedAt: typeof name.updatedAt === 'string' ? name.updatedAt : nowIso(),
@@ -1425,7 +1638,7 @@ export class LocalHealthRepository implements HealthRepository {
     /* 2 人目の記録。`(personId, date)` に一意制約があるので、
        すでに同じ日がある場合は **その行の id を使って** 上書きする
        （記録と同じ考え方。重なりで取り込み全体が止まらないように）。 */
-    const existingPersonRecords = await db.getAll('personRecords')
+    const existingPersonRecords = await tx.objectStore('personRecords').getAll()
     const personByKey = new Map(
       existingPersonRecords.map((row) => [`${row.personId}:${row.date}`, row]),
     )
@@ -1455,7 +1668,7 @@ export class LocalHealthRepository implements HealthRepository {
           ? row.id
           : createId())
 
-      await db.put('personRecords', {
+      await tx.objectStore('personRecords').put({
         id,
         personId: row.personId,
         date: row.date,
@@ -1467,13 +1680,35 @@ export class LocalHealthRepository implements HealthRepository {
 
     // ポイントは取り込まず、記録から作り直す。
     // バックアップ内の transaction が古くても二重付与にならない。
-    if (userId) {
-      const existing = await db.getAllFromIndex('pointTransactions', 'byUser', userId)
-      for (const row of existing) {
-        await db.delete('pointTransactions', row.id)
-      }
-      await runReconcile(db, userId)
+    if (!userId) return
+    const points = tx.objectStore('pointTransactions')
+    for (const row of await points.index('byUser').getAll(userId)) {
+      await points.delete(row.id)
     }
+    await reconcileInTx(tx, userId)
+
+    /* ---- 読み込んだ記録が、画面に出るか ----
+       別に始めた記録の控えを読み込むと、端末に 2 人ぶんの記録が残り、
+       画面には日数の多いほうが出る（`findShownProfile`）。 */
+    const shownAfter = await findShownProfile(tx)
+    if (shownAfter?.profile.id === userId) return
+
+    /* いまの記録が出続けるなら、**何も変えずにやめる**。
+       そのまま入れると、2 人目のカレンダーのように端末に 1 つしかないものだけが
+       控えの内容に変わり、「もどしました」と伝えても画面の記録は変わらない。
+       控えのファイルは手元に残るので、失われるものは無い。 */
+    if (
+      shownBefore &&
+      shownBefore.profile.id !== userId &&
+      shownBefore.recordCount > 0
+    ) {
+      throw new OtherProfileBackup()
+    }
+
+    /* まだ 1 日も記録していない端末や、もともと表示していた人の控えなら、
+       同じ日数の人がほかにいても、読み込んだ人を表示する。 */
+    const loaded = await tx.objectStore('profiles').get(userId)
+    if (loaded) await tx.objectStore('profiles').put({ ...loaded, updatedAt: nowIso() })
   }
 
   /**
@@ -1482,9 +1717,9 @@ export class LocalHealthRepository implements HealthRepository {
    * これをしないと、いまの設定（例: 20分）で過去を判定してしまい、
    * 「昔の記録が急に達成になった」という食い違いが起きる。
    */
-  private async backfillLegacyTargets(userId: string): Promise<void> {
-    const db = await this.db()
-    const records = await db.getAllFromIndex('dayRecords', 'byUser', userId)
+  private async backfillLegacyTargets(tx: WriteTx, userId: string): Promise<void> {
+    const dayStore = tx.objectStore('dayRecords')
+    const records = await dayStore.index('byUser').getAll(userId)
 
     for (const record of records) {
       const targets = normalizeActivityTargets(record.activityTargets)
@@ -1496,7 +1731,7 @@ export class LocalHealthRepository implements HealthRepository {
         }
       }
       if (changed) {
-        await db.put('dayRecords', { ...normalizeDayRecord(record), activityTargets: targets })
+        await dayStore.put({ ...normalizeDayRecord(record), activityTargets: targets })
       }
     }
   }
