@@ -8,6 +8,7 @@ import { validateBackup } from '@/data/repository'
 import { Card, ChoiceChip, Screen, SectionTitle } from '../components/primitives'
 import { ReminderSettings } from '../components/ReminderSettings'
 import { useAppData } from '../state/appData'
+import { failureMessage } from '../state/failureMessage'
 import { useReminder } from '../state/reminder'
 
 type Notice = { tone: 'ok' | 'info'; text: string } | null
@@ -38,8 +39,8 @@ export function SettingsScreen() {
         updatedAt: nowIso(),
       })
       await reload()
-    } catch {
-      setNotice({ tone: 'info', text: '設定を変えられませんでした。もう一度お試しください。' })
+    } catch (error) {
+      setNotice({ tone: 'info', text: failureMessage(error, '設定を変えられませんでした。') })
     }
   }
 
@@ -57,8 +58,8 @@ export function SettingsScreen() {
       link.click()
       URL.revokeObjectURL(url)
       setNotice({ tone: 'ok', text: 'バックアップを書き出しました' })
-    } catch {
-      setNotice({ tone: 'info', text: '書き出せませんでした。もう一度お試しください。' })
+    } catch (error) {
+      setNotice({ tone: 'info', text: failureMessage(error, '書き出せませんでした。') })
     }
   }
 

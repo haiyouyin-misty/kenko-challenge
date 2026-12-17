@@ -41,8 +41,14 @@ import { getTotalActiveMinutes } from '@/domain/achievement'
 import { buildLifetimeTotals, buildSaveHighlight } from '@/domain/gamification'
 import type { PointReason } from '@/domain/types'
 import { localRepository } from '@/data/localRepository'
-import type { HealthRepository, InitialSetup, SaveDayRecordOptions } from '@/data/repository'
+import {
+  ProfileGoneError,
+  type HealthRepository,
+  type InitialSetup,
+  type SaveDayRecordOptions,
+} from '@/data/repository'
 import { AppDataContext, type AppData, type AppStatus, type SaveFeedback } from './appData'
+import { failureMessage } from './failureMessage'
 
 /** 「運動の目標に届いた」ことを表すポイント理由 */
 const ACHIEVEMENT_REASONS = new Set<PointReason>([
@@ -285,7 +291,7 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
           newBadges: result.newBadges,
           highlight,
         })
-      } catch {
+      } catch (error) {
         if (saved) {
           /* 保存はできていて、画面の読み直しだけが失敗した。
              「保存できませんでした」と言うと、入れ直してしまうため、
@@ -295,9 +301,10 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
           feedbackCounter.current += 1
           setFeedback({
             id: feedbackCounter.current,
-            message: '保存できませんでした。もう一度お試しください。',
+            message: failureMessage(error),
             earnedPoints: 0,
             newBadges: [],
+            needsReopen: error instanceof ProfileGoneError,
           })
         }
       } finally {
@@ -373,6 +380,7 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
         if (error instanceof Error && error.message === 'ACTIVITY_LIMIT') {
           return '運動はこれ以上ふやせません。使っていないものを消してからお試しください。'
         }
+        if (error instanceof ProfileGoneError) return failureMessage(error)
         return '保存できませんでした。もう一度お試しください。'
       }
     },
@@ -404,7 +412,8 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
         await repository.updateActivity(activityId, patch, profile.id)
         await reload()
         return null
-      } catch {
+      } catch (error) {
+        if (error instanceof ProfileGoneError) return failureMessage(error)
         return '保存できませんでした。もう一度お試しください。'
       }
     },
@@ -435,8 +444,9 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
         const workLogs = await repository.listWorkLogs(profile.id)
         setState((previous) => ({ ...previous, workLogs }))
         return null
-      } catch {
+      } catch (error) {
         // 技術的なエラー文字列は画面に出さない
+        if (error instanceof ProfileGoneError) return failureMessage(error)
         return '保存できませんでした。もう一度お試しください。'
       }
     },
@@ -460,7 +470,7 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
     try {
       const challenge = await repository.startClimbChallenge(profile.id, todayJst())
       setState((previous) => ({ ...previous, climbChallenge: challenge }))
-    } catch {
+    } catch (error) {
       /* ⚠️ ここは以前、黙って握りつぶしていた。
          そうすると **押しても何も起きない画面** になる。
          始められなかったのか、押せていないのかが分からない。
@@ -470,9 +480,10 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
       feedbackCounter.current += 1
       setFeedback({
         id: feedbackCounter.current,
-        message: '保存できませんでした。もう一度お試しください。',
+        message: failureMessage(error),
         earnedPoints: 0,
         newBadges: [],
+        needsReopen: error instanceof ProfileGoneError,
       })
     } finally {
       setSaving(false)
@@ -494,7 +505,8 @@ export function AppDataProvider({ children, repository = localRepository }: Prop
         const saved = await repository.saveClimbAvatar(profile.id, avatarId)
         setState((previous) => ({ ...previous, climbAvatar: saved }))
         return null
-      } catch {
+      } catch (error) {
+        if (error instanceof ProfileGoneError) return failureMessage(error)
         return '保存できませんでした。もう一度お試しください。'
       }
     },

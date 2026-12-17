@@ -64,6 +64,15 @@ export type ImportResult =
   /** 別に始めた記録の控えで、読み込んでも画面にはいまの記録が出続けるため、何も変えずにやめた */
   | { applied: false; reason: 'otherProfile' }
 
+/**
+ * 保存・書き出しをやめた合図: その記録の持ち主（`profiles` の行）が、もう端末にいない（2026-12-17）。
+ *
+ * 別のタブで「すべての記録を消す」などをしたあと、前の画面のまま操作すると起こる。
+ * そのまま書くと、だれの記録か分からない行だけが残り、画面にも控えにも戻せなくなるため、
+ * **何も書かずにやめて**、画面を開き直してもらう。
+ */
+export class ProfileGoneError extends Error {}
+
 /** 記録を保存した結果。UI のお祝い表示に使う。 */
 export interface SaveDayRecordResult {
   /** 保存した記録。`removeIfEmpty` で消したときは、保存しなかった空の形 */
@@ -230,6 +239,22 @@ export function validateBackup(input: unknown): BackupValidation {
       typeof profile.displayName !== 'string'
     ) {
       return { ok: false, message: 'この控えは一部がこわれているようです' }
+    }
+  }
+
+  /* ---- 記録の持ち主（いまの版の控えだけ）---- （2026-12-17）
+     このアプリが書き出す控えでは、どの記録の持ち主も `profile` の人と同じ。
+     そうでない控えを入れると、だれの画面にも出ない行だけが増えるのに
+     「もどしました」と伝えることになる。だれの記録かを当て推量で決めない。
+     記録が 1 日も無い控えと、古い版の控えは、これまでどおり読み込む。 */
+  if (version === CURRENT_BACKUP_VERSION) {
+    const ownerId = isObject(profile) ? profile.id : null
+    if (dayRecords.some((record) => (record as { userId: string }).userId !== ownerId)) {
+      return {
+        ok: false,
+        message:
+          'この控えは、だれの記録かが分からないため、読み込みませんでした。いまの記録はそのままです。',
+      }
     }
   }
 

@@ -29,7 +29,8 @@ export function SaveToast({ celebratedFeedbackId }: SaveToastProps) {
     feedback.id !== celebratedFeedbackId
 
   useEffect(() => {
-    if (!feedback || waitingForCelebration) return
+    // 開き直すまで保存できない知らせは、読み終わる前に消さない
+    if (!feedback || waitingForCelebration || feedback.needsReopen) return
     const timer = window.setTimeout(dismissFeedback, AUTO_DISMISS_MS)
     return () => window.clearTimeout(timer)
   }, [feedback, waitingForCelebration, dismissFeedback])
@@ -65,6 +66,16 @@ export function SaveToast({ celebratedFeedbackId }: SaveToastProps) {
         {/* 今日できたことの手ごたえ。1 回の保存につき 1 行だけ。 */}
         {feedback.highlight && (
           <p className="mt-1 text-base">{feedback.highlight}</p>
+        )}
+
+        {feedback.needsReopen && (
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="btn btn-secondary mt-3 w-full"
+          >
+            開き直す
+          </button>
         )}
 
         {/* バッジの獲得は、これとは別に大きなお祝い画面で伝える

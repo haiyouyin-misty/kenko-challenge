@@ -8,11 +8,11 @@ import {
   type PeriodRecord,
   type PeriodSymptom,
 } from '@/domain/types'
-import { ERROR_MESSAGES } from '@/domain/messages'
 import { localRepository } from '@/data/localRepository'
 import { createId, nowIso } from '@/data/ids'
 import { Card, ChoiceChip, GentleNotice, Screen, SectionTitle } from '../components/primitives'
 import { useAppData } from '../state/appData'
+import { failureMessage } from '../state/failureMessage'
 
 /**
  * 生理の記録（任意機能）。
@@ -108,9 +108,9 @@ export function PeriodScreen() {
       })
       await load()
       resetForm()
-    } catch {
+    } catch (error) {
       // 失敗したときは黙って閉じない。入力した内容もそのまま残す。
-      setError(ERROR_MESSAGES.saveFailed)
+      setError(failureMessage(error))
     } finally {
       setSaving(false)
     }

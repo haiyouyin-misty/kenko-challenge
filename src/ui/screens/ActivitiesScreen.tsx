@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { MAX_ACTIVITY_NAME_LENGTH, type ActivitySetting } from '@/domain/types'
 import { Card, Screen, SectionTitle } from '../components/primitives'
 import { useAppData } from '../state/appData'
+import { failureMessage } from '../state/failureMessage'
 
 /**
  * 運動をじぶんで決める画面。
@@ -120,11 +121,11 @@ export function ActivitiesScreen() {
                   onRemove={async () => {
                     try {
                       await archiveActivity(activity.id)
-                    } catch {
+                    } catch (error) {
                       // 消せていないのに「消しました」と言わない
                       setNotice({
                         tone: 'info',
-                        text: '消せませんでした。もう一度お試しください。',
+                        text: failureMessage(error, '消せませんでした。'),
                       })
                       return
                     }
@@ -184,10 +185,10 @@ export function ActivitiesScreen() {
                         void (async () => {
                           try {
                             await restoreActivity(activity.id)
-                          } catch {
+                          } catch (error) {
                             setNotice({
                               tone: 'info',
-                              text: 'もどせませんでした。もう一度お試しください。',
+                              text: failureMessage(error, 'もどせませんでした。'),
                             })
                             return
                           }

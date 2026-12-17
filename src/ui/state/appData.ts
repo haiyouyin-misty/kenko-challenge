@@ -43,6 +43,8 @@ export interface SaveFeedback {
    * 1 回の保存につき 1 つだけ。
    */
   highlight?: string | null
+  /** 画面を開き直すまで保存できないとき。知らせを自動で消さず、開き直すボタンを添える */
+  needsReopen?: boolean
 }
 
 export type AppStatus = 'loading' | 'onboarding' | 'ready' | 'error'

@@ -20,13 +20,13 @@ import {
   isRewardAchieved,
   validateRewardDraft,
 } from '@/domain/rewards'
-import { ERROR_MESSAGES } from '@/domain/messages'
 import { localRepository } from '@/data/localRepository'
 import { createId, nowIso } from '@/data/ids'
 import { Card, ProgressBar, Screen, SectionTitle } from '../components/primitives'
 import { BadgeModal } from '../components/BadgeModal'
 import { getBadgeTierPresentation, LOCKED_BADGE_CLASS } from '../badgeTier'
 import { useAppData } from '../state/appData'
+import { failureMessage } from '../state/failureMessage'
 
 /** 何を書けばよいか迷わないための例。押すと入力欄に入る。 */
 const SUGGESTIONS: readonly { title: string; requiredPoints: number }[] = [
@@ -172,10 +172,10 @@ export function RewardsScreen() {
       }
       await reload()
       closeForm()
-    } catch {
+    } catch (error) {
       // 保存できなかったことを必ず伝える。
       // 黙って閉じないので、入力した内容はそのまま残る。
-      setError(ERROR_MESSAGES.saveFailed)
+      setError(failureMessage(error))
     } finally {
       setSaving(false)
     }
@@ -194,10 +194,10 @@ export function RewardsScreen() {
         ['redeemed', 'redeemedAt'],
       )
       await reload()
-    } catch {
+    } catch (error) {
       // 受け取りの印が付かなかったことを伝える。
       // 黙って何も変わらないと、押し間違えたと思わせてしまう。
-      setActionError(ERROR_MESSAGES.saveFailed)
+      setActionError(failureMessage(error))
     } finally {
       setSaving(false)
     }

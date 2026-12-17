@@ -104,7 +104,9 @@ describe('validateBackup — 受け入れる場合', () => {
   })
 
   it('利用者が入っていなくても受け入れる', () => {
-    expect(validateBackup(makeBackup({ profile: null })).ok).toBe(true)
+    // 記録があるのに持ち主のいない「いまの版」だけは、2026-12-17 から断る（`profileGone.test.ts`）
+    expect(validateBackup(makeBackup({ profile: null, dayRecords: [] })).ok).toBe(true)
+    expect(validateBackup(makeBackup({ profile: null, version: 6 })).ok).toBe(true)
   })
 
   it('サポートする版が仕様どおり', () => {

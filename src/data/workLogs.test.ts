@@ -76,6 +76,13 @@ describe('作業時間を残す', () => {
   })
 
   it('別の利用者のものは混ざらない', async () => {
+    // 持ち主のいない記録は保存できない（2026-12-17）ので、もう一人も用意する
+    await localRepository.saveProfile({
+      id: 'other-user',
+      displayName: 'もう一人',
+      createdAt: '2026-09-01T00:00:00.000Z',
+      updatedAt: '2026-09-01T00:00:00.000Z',
+    })
     await localRepository.saveWorkMinutes(USER, '2026-09-09', 420)
     await localRepository.saveWorkMinutes('other-user', '2026-09-09', 60)
 

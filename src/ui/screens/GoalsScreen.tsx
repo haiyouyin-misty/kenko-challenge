@@ -20,11 +20,11 @@ import {
   type GoalEvent,
   type GoalEventType,
 } from '@/domain/types'
-import { ERROR_MESSAGES } from '@/domain/messages'
 import { localRepository } from '@/data/localRepository'
 import { createId, nowIso } from '@/data/ids'
 import { Card, ChoiceChip, Screen, SectionTitle } from '../components/primitives'
 import { useAppData } from '../state/appData'
+import { failureMessage } from '../state/failureMessage'
 
 /** 選べる種類。結婚式は件数が多くないため、その他にまとめず残す。 */
 const GOAL_TYPES: GoalEventType[] = [
@@ -124,9 +124,9 @@ export function GoalsScreen() {
       })
       await reload()
       resetForm()
-    } catch {
+    } catch (error) {
       // 失敗したときは黙って閉じない。入力した内容もそのまま残す。
-      setError(ERROR_MESSAGES.saveFailed)
+      setError(failureMessage(error))
     } finally {
       setSaving(false)
     }
@@ -140,8 +140,8 @@ export function GoalsScreen() {
       // 変えるのは「ホームに表示」の印だけ。名前や日付は、保存庫にある最新のものを残す
       await localRepository.saveGoalEvent({ ...goal, isPrimary: true }, ['isPrimary'])
       await reload()
-    } catch {
-      setActionError(ERROR_MESSAGES.saveFailed)
+    } catch (error) {
+      setActionError(failureMessage(error))
     } finally {
       setSaving(false)
     }

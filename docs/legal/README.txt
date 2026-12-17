@@ -20,7 +20,7 @@ third-party-notices.txt にまとめ、アプリを配るフォルダ（dist-dem
     前のビルドを開いたことのあるブラウザでは、デモを一度開いて閉じ、もう一度開いたあとから読めます。
   ※ 電波が無いときは開けません（アプリが端末に取っておくファイルには入れていないため）。
 
-■ 入っているもの（35 パッケージ・2026-12-16 のデモのビルドで確認）
+■ 入っているもの（35 パッケージ・2026-12-17 のデモのビルドで確認）
 
 - JavaScript に入っているもの 29 パッケージ: ビルド結果のソースマップから数えた（assets/index-*.js・assets/WeightChart-*.js）
 - Service Worker に入っているもの 4 パッケージ: workbox-core・workbox-precaching・workbox-routing・workbox-strategies（原文は同一）
